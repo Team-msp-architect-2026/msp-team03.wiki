@@ -151,4 +151,3 @@ factory-a / factory-b / factory-c
 
 ---
 
-> 📝 이 Wiki는 코드 구현 상세를 그대로 옮기는 문서가 아니라, msp-team03 제출/공유용으로 설계 의도와 최신 구조를 설명하는 문서입니다.
