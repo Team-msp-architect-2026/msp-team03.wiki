@@ -12,9 +12,9 @@
 | M1 | AWS EKS Hub 기준선 구성 | Issue 0~10, 12 완료 |
 | M2 | Tailscale Mesh VPN + Hub-Spoke 연결 | 완료 |
 | M3 | GitHub Actions / ECR / ArgoCD 배포 파이프라인 | 설계/착수 |
-| M4 | Edge Agent + IoT Core + S3 데이터 플레인 | 대기 |
+| M4 | Edge Agent + IoT Core + latest status/S3 데이터 플레인 | 대기 |
 | M5 | factory-b/c VM Spoke 확장 | 대기 |
-| M6 | Risk Twin + Data / Dashboard VPC 관제 화면 | 대기 |
+| M6 | Risk Twin + Data / Dashboard VPC 관제 화면 + 일일 운영 리포트 | 대기 |
 | M7 | 3 factory 통합 검증 | 대기 |
 
 ---
@@ -74,11 +74,27 @@
 
 | 단계 | 완료 기준 |
 |---|---|
-| M3 | push → build → ECR → values update → ArgoCD sync → factory-a rollout 검증 |
-| M4 | Edge Agent real mode가 factory-a 데이터를 IoT Core/S3로 송신하고 정규화 경로가 동작 |
-| M5 | factory-b/c가 dummy mode로 Hub에 연결되고 ApplicationSet 대상에 포함 |
-| M6 | Risk Score와 Dashboard Web/API가 공장별 안전/주의/위험 상태를 표시 |
+| M3 | push → build → ECR → values update → ArgoCD sync → factory-a rollout 검증. 리포트 기반 모델/설정 업데이트 후보를 승인 후 GitOps로 배포하는 흐름의 기반 마련 |
+| M4 | Edge Agent real mode가 factory-a 데이터를 IoT Core, latest status store, S3 raw로 송신하고 정규화 경로가 동작 |
+| M5 | factory-b/c가 dummy mode로 Hub에 연결되고 ApplicationSet 대상에 포함. 수신 성공률/지연시간/topic-prefix 분리 검증 |
+| M6 | Risk Score와 Dashboard Web/API가 공장별 안전/주의/위험 상태를 표시하고 일일 운영 리포트 초안을 생성 |
 | M7 | 운영형/테스트베드/Failover/배포 롤백/문서 기준 통합 검증 완료 |
+
+---
+
+## 📝 2026-05-13 멘토링 반영
+
+### 기존 초안
+
+기존 로드맵은 M3 배포 파이프라인, M4 데이터 플레인, M5 VM Spoke, M6 Risk Twin/Dashboard, M7 통합 검증을 순서대로 나열했다.
+
+### 변경 이유
+
+멘토링 이후 각 단계가 따로 존재하는 것이 아니라, 데이터 수집 -> Risk 계산 -> 일일 운영 리포트 -> 모델/설정 업데이트 후보 -> GitOps 배포라는 피드백 루프로 연결되어야 한다는 방향이 생겼다.
+
+### 보강 방향
+
+M3는 단순 배포 자동화가 아니라 승인된 모델/설정 변경을 각 factory에 배포하는 기반으로 설명한다. M4는 latest status/S3 raw 이중 경로, M5는 수신 성공률/지연시간 검증, M6는 일일 운영 리포트 초안, M7은 전체 루프 검증을 포함한다.
 
 ---
 
@@ -95,6 +111,8 @@ envs/factory-c/values.yaml
 ```
 
 공통 Helm chart와 공장별 values 경계를 먼저 정해야 GitHub Actions, ECR, ApplicationSet, M4 Edge Agent 배포가 같은 구조를 공유할 수 있다.
+
+M3의 CI/CD는 단순 배포 자동화가 아니라, M6 일일 운영 리포트가 제안하는 모델/설정 업데이트 후보를 운영자 승인 후 각 factory에 일관되게 반영하기 위한 기반이다.
 
 ---
 
@@ -113,6 +131,25 @@ M3 배포 파이프라인과 함께 ArgoCD 운영 모델을 Hub 중심으로 전
 **안전 조건**: 이관 중 Longhorn PVC, InfluxDB PVC, MetalLB IP, Kubernetes Secret은 재생성되지 않도록 보호한다. factory-a는 초기 manual sync, prune 비활성으로 시작한다.
 
 **트레이드오프**: Hub/Tailscale 장애 중에는 신규 배포·롤백이 중단된다. 단, K3s runtime·Longhorn·기존 Pod는 계속 동작하며, factory-a는 안정화 후 자주 CD하지 않는 대상이므로 MVP에서는 수용 가능하다고 판단한다.
+
+---
+
+## 운영 피드백 루프
+
+M4~M6에서 수집한 데이터는 Dashboard 표시로 끝나지 않고, Edge AI와 설정 개선 후보를 찾는 피드백 루프로 이어진다.
+
+```text
+Edge Agent / Dummy Sensor
+  -> IoT Core / latest status / S3 raw
+  -> Risk Score
+  -> 일일 운영 리포트
+  -> 모델/설정 업데이트 후보
+  -> 운영자 승인
+  -> GitHub Actions / ECR / ArgoCD
+  -> factory-a/b/c rollout
+```
+
+MVP에서는 자동 재학습이나 자동 교체를 하지 않는다. 리포트는 후보를 제안하고, 실제 변경은 운영자 승인 후 GitOps 변경으로 남긴다.
 
 ---
 
