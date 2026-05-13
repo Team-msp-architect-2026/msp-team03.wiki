@@ -18,8 +18,24 @@ Aegis-Pi는 두 플레인을 **책임·기술·경로** 모두 분리한다.
 |---|---|---|
 | **목적** | 워크로드 배포 및 운영 | 센서·상태 데이터 수집 및 처리 |
 | **주체** | 개발자 / 운영자 | 자동화된 에이전트 |
-| **경로** | GitHub → ECR → Hub ArgoCD → K3s | Edge Agent → IoT Core → S3 → Risk Engine |
+| **경로** | GitHub → ECR → Hub ArgoCD → K3s | Edge Agent → IoT Core → latest status / S3 → Risk Engine |
 | **장애 격리** | 배포 실패가 데이터에 영향 없음 | 데이터 이상이 배포에 영향 없음 |
+
+---
+
+## 📝 2026-05-13 멘토링 반영
+
+### 기존 초안
+
+기존 문서는 제어 플레인과 데이터 플레인을 분리하고, GitHub Actions -> ECR -> ArgoCD -> K3s와 Edge Agent -> IoT Core -> S3 -> Risk Engine 흐름을 설명했다.
+
+### 변경 이유
+
+멘토링에서는 ArgoCD/CI/CD가 필요한 이유와 Dashboard의 준실시간 상태 반영 경로를 더 명확히 설명해야 한다는 피드백이 있었다.
+
+### 보강 방향
+
+제어 플레인은 일일 운영 리포트가 제안하는 모델/설정 업데이트 후보를 운영자 승인 후 GitOps로 배포하는 경로로 설명한다. 데이터 플레인은 S3 raw 보존 경로와 latest status 준실시간 조회 경로를 분리한다.
 
 ---
 
@@ -50,6 +66,16 @@ ArgoCD (Hub)
     ├──────────────────────── factory-a K3s rollout
     ├──────────────────────── factory-b K3s rollout
     └──────────────────────── factory-c K3s rollout
+```
+
+이 제어 플레인은 Edge Agent와 AI/리스크 관련 설정을 지속적으로 개선하기 위한 경로이기도 하다. S3에 쌓인 사고 이미지, 이상 이벤트, Risk Score를 바탕으로 일일 운영 리포트가 모델/설정 업데이트 후보를 제안하면, 운영자가 승인한 변경만 GitHub values/manifest로 남기고 ArgoCD가 각 factory에 반영한다.
+
+```text
+일일 운영 리포트
+  -> 모델/설정 업데이트 후보
+  -> 운영자 승인
+  -> GitHub values/manifest 변경
+  -> Hub ArgoCD rollout
 ```
 
 ### 운영형 vs 테스트베드형 배포 정책 차이
@@ -83,13 +109,18 @@ InfluxDB (로컬 1일 보존)      InfluxDB (로컬 1일 보존)
      표준 schema 변환)
                │  MQTT (TLS + 인증서)
                ▼
-        AWS IoT Core
-               │  IoT Rule
-               ▼
-           S3 Bucket
-          raw/ prefix
+AWS IoT Core
+               ├──▶ Lambda 또는 SQS/SNS
+               │        │
+               │        ▼
+               │   latest status store
+               │        │
+               │        ▼
+               │   Dashboard VPC
                │
-               ▼
+               └──▶ S3 Bucket raw/ prefix
+                        │
+                        ▼
        Event Processor / Risk Normalizer
     (source_type별 정규화)
                │
@@ -99,13 +130,14 @@ InfluxDB (로컬 1일 보존)      InfluxDB (로컬 1일 보존)
                │
        ┌───────┴───────┐
        ▼               ▼
-  S3 processed/   latest status store
-                 (latest object/table)
+  S3 processed/   latest status store / S3 latest
                         │
                         ▼
                  Dashboard VPC
                관리자 관제 화면
 ```
+
+S3 raw는 원본 보존, 재처리, 감사, 일일 리포트 입력으로 사용한다. Dashboard의 공장별 현재 상태는 latest status store를 통해 준실시간으로 조회한다.
 
 ### Edge Agent가 송신하는 데이터 유형
 

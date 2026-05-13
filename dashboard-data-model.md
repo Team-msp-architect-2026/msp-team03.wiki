@@ -48,11 +48,29 @@ Prometheus는 Node Exporter Full Dashboard(ID `1860`)를 그대로 사용한다.
 
 ---
 
+## 📝 2026-05-13 멘토링 반영
+
+### 기존 초안
+
+기존 데이터 모델 초안은 factory-a의 InfluxDB 모델과 후속 Hub latest status store 후보를 함께 정리했다.
+
+### 변경 이유
+
+멘토링에서는 Dashboard의 준실시간성 기준과 latest status 저장소의 역할을 명확히 해야 한다는 피드백이 있었다. 또한 일일 운영 리포트를 MVP 최소 범위로 포함하는 방향이 추가됐다.
+
+### 보강 방향
+
+S3 raw는 Dashboard 카드 조회용이 아니라 원본 보존과 리포트 입력으로 둔다. Dashboard API는 latest status store를 read-only로 조회하고, DailyReport 모델을 별도로 두어 리포트 초안과 모델/설정 업데이트 후보를 표현한다.
+
+---
+
 ## 🏗️ 후속 모델 — Hub latest status store
 
 AWS Hub/Risk Twin 단계에서 공장별 최신 상태를 빠르게 조회하기 위한 모델이다.
 
-저장 방식은 MVP 구현에서 확정한다. 후보는 S3 `latest/` object, DynamoDB, Timestream 중 하나이며, Wiki의 핵심 기준은 Dashboard API가 read-only로 최신 상태를 조회한다는 점이다.
+저장 방식은 MVP 구현에서 확정한다. 후보는 DynamoDB, S3 `latest/` object, Timestream 중 하나이며, Wiki의 핵심 기준은 Dashboard API가 read-only로 최신 상태를 조회한다는 점이다.
+
+준실시간 Dashboard 카드에는 S3 raw를 직접 사용하지 않는다. IoT Core 수신 후 Lambda 또는 SQS/SNS 같은 얇은 이벤트 처리 계층이 latest status store를 갱신하고, S3 raw는 원본 보존과 재처리, 일일 리포트 입력으로 사용한다.
 
 ### FactorySummary
 
@@ -130,6 +148,22 @@ message             string
 occurred_at         timestamp
 ```
 
+### DailyReport
+
+하루 1회 생성하는 운영 리포트 초안이다. MVP에서는 자동 조치가 아니라 운영자가 검토할 요약과 후보 제안을 만드는 범위로 제한한다.
+
+```text
+report_id           string
+report_date         date
+factory_ids         list
+summary             string
+risk_highlights     list
+ai_review_notes     list     Edge AI 실패/불확실 사례 후보
+image_refs          list     S3 image/object reference
+recommended_actions list     모델/설정 업데이트 후보
+created_at          timestamp
+```
+
 ---
 
 ## 🔌 후속 Dashboard API 후보 엔드포인트
@@ -143,6 +177,8 @@ Dashboard API는 Spoke K3s, ArgoCD, Control / Management VPC 내부 서비스를
 | `GET /api/systems/abnormal` | 이상 시스템 목록 |
 | `GET /api/logs/recent` | 최근 이벤트 로그 |
 | `GET /api/pipeline/status` | 파이프라인 상태 |
+| `GET /api/reports/daily` | 일일 운영 리포트 목록 |
+| `GET /api/reports/daily/{report_id}` | 일일 운영 리포트 상세 |
 
 접근 경로:
 
@@ -156,8 +192,11 @@ Route53 → ALB → WAF/Auth → Dashboard API → latest status store / S3 proc
 
 | 상황 | 목표 |
 |---|---|
+| IoT Core 수신 후 latest store 반영 | 1 ~ 5초 목표 |
 | 일반 상태 변화 | 10 ~ 35초 이내 반영 |
 | 장애 판정 | 40 ~ 60초 이내 반영 |
+
+이 목표는 준실시간 관제 기준이며, 실제 판정값은 factory별 전송 주기, payload 크기, 초당 이벤트 수를 측정해 보정한다.
 
 ---
 

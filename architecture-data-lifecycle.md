@@ -24,9 +24,16 @@ Edge Agent
     │  MQTT over TLS (IoT 인증서)
     ▼
 AWS IoT Core
-    │  IoT Rule
-    ▼
-[클라우드 저장 — Cold Tier]
+    ├──▶ [준실시간 상태 반영]
+    │    Lambda 또는 SQS/SNS
+    │        │
+    │        ▼
+    │    latest status store
+    │        │
+    │        ▼
+    │    Dashboard API/Web
+    │
+    └──▶ [클라우드 저장 — Raw Tier]
 S3 Bucket: aegis-bucket-data
     raw/{factory_id}/...
     │
@@ -35,13 +42,29 @@ S3 Bucket: aegis-bucket-data
 Event Processor / Risk Normalizer → Risk Score Engine
     │
     ├──▶ S3 processed/{factory_id}/...
-    └──▶ latest status store 또는 S3 latest
+    └──▶ latest status store / S3 latest
                 │
                 ▼
          [관제 화면]
          Dashboard VPC Web/API
          (read-only 조회)
 ```
+
+---
+
+## 📝 2026-05-13 멘토링 반영
+
+### 기존 초안
+
+기존 데이터 생명주기 초안은 Edge Agent가 IoT Core로 데이터를 보내고, IoT Rule이 S3 raw에 적재한 뒤 Risk Engine이 처리하는 흐름을 중심으로 설명했다.
+
+### 변경 이유
+
+멘토링에서는 Dashboard의 실시간성을 수치로 정의해야 하고, S3 raw만으로 현재 상태를 보여주는 구조는 준실시간 관제 설명으로 약할 수 있다는 피드백이 있었다.
+
+### 보강 방향
+
+S3 raw는 원본 보존, 재처리, 감사, 일일 리포트 입력으로 유지한다. Dashboard 현재 상태는 Lambda 또는 SQS/SNS 같은 얇은 이벤트 처리 계층을 거쳐 latest status store로 반영하는 방향을 추가한다.
 
 ---
 
@@ -101,13 +124,14 @@ AI 이벤트 발생
 
 ## ❄️ 클라우드 Cold Tier — S3
 
-IoT Core를 통해 수집된 데이터는 S3에 계층화되어 저장된다.
+IoT Core를 통해 수집된 원본 데이터는 S3에 계층화되어 저장된다.
+S3는 Dashboard의 준실시간 조회 경로가 아니라 원본 보존, 재처리, 감사, 리포트 생성을 위한 기준 저장소다.
 
 | S3 Prefix | 내용 | 생산자 | 소비자 |
 |---|---|---|---|
 | `raw/{factory_id}/` | IoT Core에서 수신한 원시 데이터 | IoT Rule | Risk Normalizer |
 | `processed/{factory_id}/` | 정규화·판단 처리 결과 | Event Processor / Risk Score Engine | Dashboard API |
-| `latest/{factory_id}/` | 공장별 최신 상태 스냅샷 | Risk Score Engine | Dashboard API |
+| `latest/{factory_id}/` | 공장별 최신 상태 스냅샷 백업 또는 정적 조회용 | Risk Score Engine | Dashboard API / Report Generator |
 
 ```
 S3 Bucket: aegis-bucket-data (ap-south-1)
@@ -150,14 +174,53 @@ IoT Rule은 topic 패턴 `aegis/+/+`를 수신해 S3 `raw/` prefix에 자동 적
 
 ---
 
+## ⚡ 준실시간 latest status 경로
+
+Dashboard의 공장별 상태 카드는 S3 raw 파일을 직접 읽지 않는다. Edge Agent 메시지가 IoT Core에 도착하면 얇은 이벤트 처리 계층이 최신 상태 저장소를 갱신하고, Dashboard API는 이 저장소를 read-only로 조회한다.
+
+```text
+IoT Core
+  -> Lambda 또는 SQS/SNS
+  -> latest status store
+  -> Dashboard API/Web
+
+IoT Core
+  -> S3 raw
+  -> 재처리 / 감사 / 일일 리포트
+```
+
+MVP 구현에서는 latest status store의 구체 기술을 DynamoDB, S3 latest object, Timestream 중 하나로 확정한다. 핵심 기준은 Dashboard가 Spoke K3s, ArgoCD, EKS API, Tailscale 제어망을 직접 조회하지 않는다는 점이다.
+
+---
+
+## 📄 일일 운영 리포트 입력
+
+MVP의 LLM 리포트는 자동 조치 시스템이 아니라 하루 1회 운영 요약 초안을 생성하는 기능이다.
+
+| 입력 | 용도 |
+|---|---|
+| S3 `raw/` | 원본 이벤트 확인과 재처리 |
+| S3 `processed/` | 정규화된 이벤트와 판단 결과 |
+| latest status store 또는 S3 `latest/` | 공장별 최종 상태 요약 |
+| AI 이벤트 이미지 | 사고/이상 상황 2차 검토 |
+| RecentLog | 상태 변화와 장애 흐름 설명 |
+
+리포트 결과는 모델 또는 설정 업데이트가 필요한 후보를 제안할 수 있지만, MVP에서는 운영자 승인 없는 자동 재학습이나 자동 배포를 수행하지 않는다.
+
+---
+
 ## ⏱️ 데이터 반영 지연 기준
 
 | 구간 | 목표 지연 |
 |---|---|
 | 센서 수집 → InfluxDB 저장 | 즉시 (수집 주기 기준) |
-| Edge Agent → IoT Core → S3 | 수 초 이내 |
-| Risk Score 계산 → latest store | 전체 10 ~ 35초 이내 |
+| Edge Agent → IoT Core 수신 | 수집 주기 + 네트워크 지연 |
+| IoT Core → latest status store | 메시지 수신 후 1 ~ 5초 목표 |
+| IoT Core → S3 raw | 수 초 이내 |
+| Risk Score 계산 → latest store | 일반 상태 변화 10 ~ 35초 이내 |
 | 장애 판정 → 관제 화면 반영 | 40 ~ 60초 이내 |
+
+이 기준은 초저지연 제어가 아니라 준실시간 관제 기준이다. 실제 목표값은 factory별 메시지 주기, payload 크기, 초당 이벤트 수를 측정한 뒤 보정한다.
 
 ---
 

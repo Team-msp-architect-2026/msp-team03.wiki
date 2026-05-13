@@ -8,6 +8,8 @@
 
 **Data / Dashboard VPC와 Control / Management VPC(EKS Hub)는 네트워크로 직접 연결하지 않는다.**
 
+이 결정은 모든 MVP에서 반드시 필요한 정답이 아니라, 고객 요구사항상 관제 사용자와 운영 관리자의 접근 범위가 분리될 수 있다는 가정에 기반한 목표 설계다. 초기 규모에서는 하나의 VPC 안에서 subnet, security group, IAM으로도 구현 가능하지만, Aegis-Pi는 역할 분리와 보안 감사 요구가 강화되는 상황을 고려해 Dashboard 영역을 별도 경계로 둔다.
+
 두 영역 사이의 공유 지점은 **네트워크가 아닌 AWS 관리형 저장소와 IAM 권한**이다.
 
 ```
@@ -25,6 +27,37 @@ Hub K3s API 접근               (read-only IAM만 허용)
 1. **침해 범위 축소**: Dashboard가 공격받아도 배포 파이프라인과 K3s에 접근 불가
 2. **Lateral Movement 방지**: VPC Peering/Transit Gateway 없이 네트워크 이동 차단
 3. **최소 권한 원칙**: Dashboard API는 조회 전용 저장소 권한만 보유
+
+---
+
+## 🧭 VPC 분리 판단 기준
+
+실무에서 VPC 분리 여부는 기술 선호가 아니라 고객 요구사항과 운영 책임 경계로 판단한다.
+
+| 판단 기준 | 1개 VPC가 가능한 경우 | VPC 분리가 타당한 경우 |
+|---|---|---|
+| 사용자 역할 | 운영자와 관제 사용자의 권한 차이가 작다 | 관리자, 운영자, 보안 담당자, 외부 사용자의 접근 범위가 다르다 |
+| 보안 요구 | subnet, security group, IAM으로 통제 가능하다 | 네트워크 경계 자체를 분리해야 하는 요구가 있다 |
+| 고객 요구사항 | 별도 망 분리 요구가 없다 | 고객 보안 정책, 감사, 개인정보 보호 요구가 있다 |
+| 운영 복잡도 | 작은 MVP이고 운영 주체가 단순하다 | 관리/운영/보안 책임 주체가 분리된다 |
+
+Aegis-Pi 문서에서는 Dual VPC를 "항상 더 좋은 구조"가 아니라, 고객 요구사항이 강화되는 경우를 고려한 확장형 기준 설계로 설명한다.
+
+---
+
+## 📝 2026-05-13 멘토링 반영
+
+### 기존 초안
+
+기존 Dashboard VPC 초안은 사용자 대시보드가 ArgoCD, Tailscale, EKS API 같은 제어 평면에 직접 접근하지 않도록 VPC를 분리하는 구조를 설명했다.
+
+### 변경 이유
+
+멘토링에서는 VPC 분리가 기술적 정답이 아니라 고객 요구사항에 따른 선택이라는 피드백이 있었다. 사용자 역할, 접근 권한, 보안 감사, 개인정보 보호 요구가 분리되는 경우에 설득력이 커진다.
+
+### 보강 방향
+
+기존 분리 구조는 유지하되, 1개 VPC 안에서 subnet/security group/IAM으로 나눌 수 있는 경우와 별도 VPC가 타당한 경우를 함께 설명한다.
 
 ---
 
@@ -73,6 +106,8 @@ Dashboard VPC에서 아래 경로는 설계상 허용하지 않는다.
 
 | 보안 요구 | 설계 대응 |
 |---|---|
+| 역할 기반 접근 분리 | 관제 사용자는 Dashboard, 운영자는 Control / Management 경로 사용 |
+| 고객 망 분리 요구 대응 | Data / Dashboard VPC와 Control / Management VPC를 독립 경계로 설계 |
 | 관리자 대시보드 외부 접근 제어 | Route53 + ALB + WAF + Cognito/Auth |
 | Control / Management 계층 private 유지 | Control / Management VPC 내부 서비스에 대시보드용 ingress 없음 |
 | 침해 범위 최소화 | Dashboard VPC는 조회 전용 권한만 보유 |
