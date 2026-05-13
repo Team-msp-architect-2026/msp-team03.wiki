@@ -23,6 +23,12 @@ Aegis-Pi는 Raspberry Pi K3s 엣지에서 장애와 데이터 공백을 측정�
 
 ---
 
+## 📝 2026-05-13 멘토링 반영
+
+기존 Wiki는 Aegis-Pi의 목표 구조와 문서 링크를 빠르게 보여주는 인덱스 역할에 집중했다. 멘토링 이후에는 최신 구조만 나열하는 것이 아니라, Dual VPC, latest status, VM Spoke, CI/CD, 일일 운영 리포트가 왜 추가·보강됐는지 각 상세 문서에서 설명하도록 정리한다.
+
+---
+
 ## 📋 프로젝트 현황
 
 | 항목 | 내용 |
@@ -30,7 +36,7 @@ Aegis-Pi는 Raspberry Pi K3s 엣지에서 장애와 데이터 공백을 측정�
 | **프로젝트명** | Aegis-Pi |
 | **엣지 플랫폼** | Raspberry Pi 3-node K3s (factory-a) |
 | **클라우드 Hub** | AWS EKS (ap-south-1, AEGIS-EKS) |
-| **데이터 수집** | AWS IoT Core → S3 |
+| **데이터 수집** | AWS IoT Core → latest status / S3 raw |
 | **위험도 판정** | Risk Score Engine (8개 지표 가중 합산) |
 | **관제 화면** | Grafana + Dashboard VPC Web |
 | **배포 방식** | ArgoCD GitOps + GitHub Actions + ECR |
@@ -43,7 +49,7 @@ Aegis-Pi는 Raspberry Pi K3s 엣지에서 장애와 데이터 공백을 측정�
 | M3 배포 파이프라인 | 설계/착수 단계 |
 | M4 데이터 플레인 | 대기 |
 | M5 VM Spoke 확장 | 대기 |
-| M6 Risk Twin + Dashboard | 대기 |
+| M6 Risk Twin + Dashboard + 일일 운영 리포트 | 대기 |
 | M7 통합 검증 | 대기 |
 
 현재 비용 관점에서는 AWS Hub/foundation 리소스가 삭제된 상태를 기준으로 하며, 재생성은 `build-all.sh`/`build-hub.sh` 계열 스크립트와 Terraform/Ansible 기준을 따른다.
@@ -60,8 +66,9 @@ factory-a / factory-b / factory-c
     │     → Tailscale Mesh VPN → 각 K3s Spoke rollout
     │
     └── Data path
-          Edge Agent → AWS IoT Core → S3 raw
-          → Event Processor / Risk Engine
+          Edge Agent → AWS IoT Core
+          → latest status store
+          → S3 raw / Event Processor / Risk Engine
           → Dashboard Web/API
 ```
 

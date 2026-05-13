@@ -19,6 +19,7 @@
 - 표(Table)와 코드블록을 적극 활용해 가독성을 높인다.
 - "이렇게 만들었다"가 아니라 "이런 문제를 이런 구조로 풀겠다"는 설득형 어조로 작성한다.
 - 진행 상태는 실제 체크리스트와 맞춘다. 완료되지 않은 기능을 완료로 쓰지 않는다.
+- 2026-05-13 멘토링 이후 수정은 기존 초안을 삭제하지 않고, `기존 초안`, `변경 이유`, `보강 방향`을 남기는 방식으로 진행한다.
 
 **Source of truth**
 
@@ -176,7 +177,7 @@ wiki/
 - **주요 내용**
   1. 왜 두 플레인을 분리했는가
   2. 제어 플레인 흐름: GitHub Push → Actions → ECR → ArgoCD → Spoke rollout
-  3. 데이터 플레인 흐름: 센서 → Edge Agent → IoT Core → S3 → Risk → Dashboard
+  3. 데이터 플레인 흐름: 센서 → Edge Agent → IoT Core → latest status / S3 raw → Risk → Dashboard
   4. 인프라 책임 경계 표 (Terraform / Ansible / GitHub Actions / ArgoCD 역할)
 - **참조 파일**
   - `docs/architecture/01_target_architecture.md`
@@ -407,7 +408,7 @@ wiki/
 - **제목**: 🟠 운영 시나리오 — 이상 감지 & 위험도 상승
 - **주요 내용**
   1. 이상 감지 트리거 종류 (센서 임계값 초과, AI 이벤트 급증, 데이터 freshness 저하)
-  2. Risk Score 상승 흐름 (Edge Agent → IoT Core → S3 → Risk Engine → latest store)
+  2. Risk Score 상승 흐름 (Edge Agent → IoT Core → latest status / S3 raw → Risk Engine → latest store)
   3. 관제 화면 반영 시간 기준 (10~35초)
   4. 원인 축 분리 (센서/AI 이상 vs 시스템/파이프라인 이상)
 - **참조 파일**
