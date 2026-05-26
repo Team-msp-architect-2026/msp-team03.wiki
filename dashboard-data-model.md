@@ -64,25 +64,66 @@ S3 raw는 Dashboard 카드 조회용이 아니라 원본 보존과 리포트 입
 
 ---
 
-## 🏗️ 후속 모델 — Hub latest status store
+## 🏗️ Hub latest status store — DynamoDB
 
-AWS Hub/Risk Twin 단계에서 공장별 최신 상태를 빠르게 조회하기 위한 모델이다.
+M4 구현에서 latest status store는 **DynamoDB**로 확정됐다. IoT Core 수신 후 Lambda `data-processor`가 LATEST 항목을 갱신한다.
 
-저장 방식은 MVP 구현에서 확정한다. 후보는 DynamoDB, S3 `latest/` object, Timestream 중 하나이며, Wiki의 핵심 기준은 Dashboard API가 read-only로 최신 상태를 조회한다는 점이다.
+준실시간 Dashboard 카드에는 S3 raw를 직접 사용하지 않는다. Lambda가 DynamoDB LATEST 항목을 갱신하고, S3 raw는 원본 보존과 재처리, 일일 리포트 입력으로 사용한다.
 
-준실시간 Dashboard 카드에는 S3 raw를 직접 사용하지 않는다. IoT Core 수신 후 Lambda 또는 SQS/SNS 같은 얇은 이벤트 처리 계층이 latest status store를 갱신하고, S3 raw는 원본 보존과 재처리, 일일 리포트 입력으로 사용한다.
+### DynamoDB 테이블 스키마
+
+```
+테이블명: aegis-factory-status (ap-south-1)
+pk: FACTORY#{factory_id}
+sk: LATEST (최신 상태) / HISTORY#STATE#{timestamp} (이력, TTL 48h)
+```
+
+LATEST 항목 주요 필드:
+
+```text
+factory_id          string   "factory-a"
+factory_state       map      normalize_factory_state() 결과 (센서·AI 값)
+infra_state         map      normalize_infra_state() 결과 (노드·워크로드 상태)
+risk                map      score, level, top_causes, calculated_at
+pipeline_status     map      status, latest_infra_state_age_seconds
+last_factory_state_at  timestamp
+last_infra_state_at    timestamp
+updated_at          timestamp
+schema_version      string
+```
+
+### risk 필드 구조
+
+```text
+score               float    0~100 (높을수록 안전)
+level               string   "safe" | "warning" | "danger"
+top_causes          list     [{field, value, contribution}, ...]
+calculated_at       timestamp
+calculation_version string   "risk-v0.2.0"
+```
+
+판정 기준: safe ≥ 85, warning 50~84, danger < 50
+
+### pipeline_status 필드 구조
+
+```text
+status                       string   "normal" | "warning" | "critical"
+latest_infra_state_age_seconds  int   마지막 infra_state 수신 후 경과 초
+```
+
+판정 기준: normal < 40s, warning 40~60s, critical > 60s
 
 ### FactorySummary
 
-공장 전체 위험 상태 요약.
+공장 전체 위험 상태 요약. DynamoDB LATEST 항목의 `risk`·`pipeline_status`·`updated_at` 필드에서 조합한다.
 
 ```text
 factory_id          string   "factory-a"
 display_name        string   "Factory A"
-risk_score          float    0~100
-status              string   "safe" | "warning" | "danger"
-score_delta_10m     float    최근 10분 변화량
-top_causes          list     주요 원인 필드 목록
+risk_score          float    0~100 (DynamoDB risk.score)
+status              string   "safe" | "warning" | "danger" (DynamoDB risk.level)
+top_causes          list     주요 원인 필드 목록 (DynamoDB risk.top_causes)
+pipeline_status     string   "normal" | "warning" | "critical"
 updated_at          timestamp
 ```
 

@@ -80,6 +80,21 @@ Data / Dashboard VPC
 
 ---
 
+## 🔧 M4 구현 위치
+
+초기 설계에서는 Pipeline Status Aggregator를 독립 서비스로 두는 방안을 검토했다. M4 구현에서는 Lambda `data-processor` 내부 모듈로 통합했다.
+
+| 항목 | 내용 |
+|---|---|
+| **구현 위치** | `apps/data-processor/processor/pipeline_status.py` |
+| **실행 단위** | AWS Lambda (`data-processor`) — 모든 메시지 처리 시 호출 |
+| **판정 기준** | `last_infra_state_at` 기준 경과 시간: normal < 40s, warning 40~60s, critical > 60s |
+| **출력** | DynamoDB LATEST 항목의 `pipeline_status` 필드에 병합 저장 |
+
+`apps/pipeline-status-aggregator/` 디렉터리는 설계 검토용 placeholder로 남아 있으며, 실제 집계 로직은 Lambda 내부에 있다.
+
+---
+
 > **관련 문서**
 > - [⚙️ Edge Agent](component-edge-agent)
 > - [⚙️ Risk Score Engine](component-risk-score-engine)

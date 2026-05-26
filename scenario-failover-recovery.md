@@ -48,12 +48,62 @@ failback은 Kubernetes CronJob이 아니라 master OS cron 기준으로 실행�
 
 ## 검증된 결과
 
-| 테스트 | 결과 |
-|---|---|
-| worker2 LAN 제거 | Failover/Failback 성공 |
-| worker2 `k3s-agent` 중지 | Failover/Failback 성공 |
-| Longhorn Multi-Attach 재발 | 없음 |
-| 10초 bucket 기준 데이터 공백 | AI/audio 약 80초, BME 약 70초 |
+### 테스트 종류별 최종 결과
+
+| 테스트 | Failover | Failback | AI Pod |
+|---|---|---|---|
+| k3s-agent 중지 | ✅ 성공 | ✅ 성공 | ✅ worker1 Running |
+| LAN 제거 | ✅ 성공 | ✅ 성공 | ✅ worker1 Running |
+| 전원 제거 | ✅ 성공 | ✅ 성공 | ✅ worker1 Running |
+| Longhorn Multi-Attach 재발 | 없음 | 없음 | — |
+
+> AI snapshot을 Longhorn RWO PVC에서 node-local hostPath로 전환한 이후 Longhorn Multi-Attach 문제가 해소됐다. 자세한 결정 이유는 [ADR — AI Snapshot hostPath](adr-snapshot-to-hostpath) 참조.
+
+---
+
+## 📊 실측 타이밍
+
+### 전원 제거 (가장 극단적 장애)
+
+```text
+전원 제거 → worker2 NotReady:       약 42초
+NotReady  → worker1 전체 Running:   약 32초
+전원 제거 → worker1 전체 Running:   약 74초 (전체 Failover 시간)
+
+전원 재연결 → worker2 Ready:        약 21초
+worker2 Ready → worker2 Running:    약 1분 50초
+전원 재연결 → worker2 Running:      약 2분 11초
+전원 재연결 → Longhorn healthy:     약 2분 22초
+```
+
+### LAN 제거
+
+```text
+LAN 제거 → worker2 NotReady:        약 34초
+NotReady → worker1 전체 Running:    약 31초
+LAN 제거 → worker1 전체 Running:    약 65초
+
+LAN 재연결 → worker2 Ready:         즉시
+worker2 Ready → worker2 Running:    약 1분 51초
+```
+
+---
+
+## 📉 InfluxDB 데이터 공백
+
+Failover 중 InfluxDB 쓰기가 중단되는 구간이 발생한다.
+
+| 측정 구간 | 1초 bucket 최대 공백 | 10초 bucket 기준 |
+|---|---|---|
+| LAN 제거 Failover — environment_data | 약 65초 | 약 70초 |
+| LAN 제거 Failover — ai_detection | 약 72초 | 약 80초 |
+| LAN 제거 Failover — acoustic_detection | 약 75초 | 약 80초 |
+| Failback (전 유형) | 약 2초 | — |
+
+운영 기준:
+- **Failover 공백**: 약 70~90초를 허용 가능한 범위로 인정한다.
+- **Failback 공백**: 약 2초 이하로 운영 영향 없음.
+- 10초 bucket이 운영 판단 기준으로 더 적합하다 (BME280은 수집 주기 때문에 1초 bucket에서 평상시에도 0-count가 섞임).
 
 ---
 

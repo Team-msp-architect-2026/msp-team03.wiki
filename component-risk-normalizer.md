@@ -80,6 +80,22 @@ S3 데이터 접근은 네트워크 연결이 아니라 IAM 권한으로 제한�
 
 ---
 
+---
+
+## 🔧 M4 구현 위치
+
+초기 설계에서는 Risk Normalizer를 독립 서비스(K8s 또는 Lambda)로 두는 방안을 검토했다. M4 구현에서는 Lambda `data-processor` 내부 모듈로 통합했다.
+
+| 항목 | 내용 |
+|---|---|
+| **구현 위치** | `apps/data-processor/processor/normalizer.py` |
+| **실행 단위** | AWS Lambda (`data-processor`) — IoT Rule 이벤트로 트리거 |
+| **분리 방식** | `factory_state` 메시지 → `normalize_factory_state()`, `infra_state` 메시지 → `normalize_infra_state()` |
+
+`apps/risk-normalizer/` 디렉터리는 설계 검토용 placeholder로 남아 있으며, 실제 정규화 로직은 Lambda 내부에 있다.
+
+---
+
 > **관련 문서**
 > - [⚙️ Edge Agent](component-edge-agent)
 > - [⚙️ Risk Score Engine](component-risk-score-engine)

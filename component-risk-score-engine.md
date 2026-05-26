@@ -119,6 +119,37 @@ Data / Dashboard VPC
 
 ---
 
+## 🔧 M4 구현 위치
+
+초기 설계에서는 Risk Score Engine을 독립 서비스로 두는 방안을 검토했다. M4 구현에서는 Lambda `data-processor` 내부 모듈로 통합했다.
+
+| 항목 | 내용 |
+|---|---|
+| **구현 위치** | `apps/data-processor/processor/risk.py` |
+| **실행 단위** | AWS Lambda (`data-processor`) — `factory_state` 메시지 수신 시 호출 |
+| **출력** | DynamoDB `aegis-factory-status` 테이블 LATEST 항목 + S3 `processed/{factory_id}/risk_score/` |
+
+### MVP 활성 필드
+
+M4 MVP에서는 환경 센서·AI 관련 3개 필드만 활성화되어 있다. 인프라 기반 지표는 M6에서 추가한다.
+
+| 필드 | 가중치 | M4 상태 |
+|---|---|---|
+| `temperature` | 15% | ✅ 활성 |
+| `humidity` | 10% | ✅ 활성 |
+| `ai_event_rate` | 10% | ✅ 활성 |
+| `node_status` | 20% | ⏳ M6 추가 예정 |
+| `pod_health` | 15% | ⏳ M6 추가 예정 |
+| `data_freshness` | 15% | ⏳ M6 추가 예정 |
+| `storage_pressure` | 10% | ⏳ M6 추가 예정 |
+| `network_reachability` | 5% | ⏳ M6 추가 예정 |
+
+현재 유효 가중치 합은 35%이며, Score는 이 범위 내에서 100점 만점으로 환산된다.
+
+`apps/risk-score-engine/` 디렉터리는 설계 검토용 placeholder로 남아 있으며, 실제 계산 로직은 Lambda 내부에 있다.
+
+---
+
 > **관련 문서**
 > - [⚙️ Risk Normalizer](component-risk-normalizer)
 > - [📊 핵심 개념 — Risk Score 모델](concept-risk-score)

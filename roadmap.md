@@ -8,14 +8,14 @@
 
 | 단계 | 목표 | 상태 |
 |---|---|---|
-| M0 | `factory-a` Safe-Edge 기준선 구축 | 완료. 일부 보류 항목 존재 |
-| M1 | AWS EKS Hub 기준선 구성 | Issue 0~10, 12 완료 |
-| M2 | Tailscale Mesh VPN + Hub-Spoke 연결 | 완료 |
-| M3 | GitHub Actions / ECR / ArgoCD 배포 파이프라인 | 설계/착수 |
-| M4 | Edge Agent + IoT Core + latest status/S3 데이터 플레인 | 대기 |
-| M5 | factory-b/c VM Spoke 확장 | 대기 |
-| M6 | Risk Twin + Data / Dashboard VPC 관제 화면 + 일일 운영 리포트 | 대기 |
-| M7 | 3 factory 통합 검증 | 대기 |
+| M0 | `factory-a` Safe-Edge 기준선 구축 | ✅ 완료. 일부 보류 항목 존재 |
+| M1 | AWS EKS Hub 기준선 구성 | ✅ Issue 0~10, 12 완료 |
+| M2 | Tailscale Mesh VPN + Hub-Spoke 연결 | ✅ 완료 |
+| M3 | GitHub Actions / ECR / ArgoCD 배포 파이프라인 | ✅ 완료 — GitHub Actions matrix build, ECR push, Spoke 등록 자동화 완료 |
+| M4 | Edge Agent + IoT Core + DynamoDB/S3 데이터 플레인 | 🔄 S3 raw 적재 검증 완료. Lambda 배포 및 DynamoDB LATEST 검증 대기 |
+| M5 | factory-b/c VM Spoke 확장 | ✅ 완료 — factory-b/c S3 prefix 분리 적재 검증 완료 (2026-05-20) |
+| M6 | Risk Twin + Data / Dashboard VPC 관제 화면 + 일일 운영 리포트 | ⏳ 대기 |
+| M7 | 3 factory 통합 검증 | ⏳ 대기 |
 
 ---
 
@@ -100,17 +100,18 @@ M3는 단순 배포 자동화가 아니라 승인된 모델/설정 변경을 각
 
 ## 현재 개발 초점
 
-현재 다음 실작업은 M3 Issue 1이다.
+M3/M4/M5 코드·인프라가 완료되어 end-to-end 검증 단계에 진입해 있다.
 
 ```text
-charts/aegis-spoke
-envs/factory-a/values.yaml
-envs/factory-b/values.yaml
-envs/factory-c/values.yaml
-.github/workflows
+apps/data-processor/         — Lambda 처리 로직 완성
+apps/factory-a-log-adapter/  — InfluxDB/K8s API → outbox 변환 완성
+apps/edge-iot-publisher/     — outbox → IoT Core MQTT 송신 완성
+apps/dummy-sensor/           — factory-b/c VM 더미 생성기 완성
+infra/data-pipeline/         — IoT Rule × 3, Lambda, DynamoDB 완성
+charts/aegis-spoke/          — Helm chart v0.1.0 완성
 ```
 
-공통 Helm chart와 공장별 values 경계를 먼저 정해야 GitHub Actions, ECR, ApplicationSet, M4 Edge Agent 배포가 같은 구조를 공유할 수 있다.
+다음 실작업은 IoT Core → Lambda → DynamoDB/S3 end-to-end 검증 후 Hub ArgoCD ApplicationSet으로 factory-b/c Spoke를 편입하는 것이다.
 
 M3의 CI/CD는 단순 배포 자동화가 아니라, M6 일일 운영 리포트가 제안하는 모델/설정 업데이트 후보를 운영자 승인 후 각 factory에 일관되게 반영하기 위한 기반이다.
 
