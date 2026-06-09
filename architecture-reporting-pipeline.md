@@ -232,9 +232,9 @@ Factory 보고서는 factory 접근 권한, `cloud-infra` 보고서는 system vi
 
 ## 관련 문서
 
-- [Daily Report Generator](component-daily-report-generator.md)
-- [Daily Report 운영](operations-daily-report.md)
-- [클라우드 스토리지](architecture-cloud-storage.md)
-- [Dashboard Backend](component-dashboard-backend.md)
-- [Dashboard Web](component-dashboard-web.md)
+- [Daily Report Generator](component-daily-report-generator)
+- [Daily Report 운영](operations-daily-report)
+- [클라우드 스토리지](architecture-cloud-storage)
+- [Dashboard Backend](component-dashboard-backend)
+- [Dashboard Web](component-dashboard-web)
 

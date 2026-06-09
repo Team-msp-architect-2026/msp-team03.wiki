@@ -313,9 +313,9 @@ Cloud Infra branch 추가 비용을 포함한 완전한 현재 월간 실측이 
 
 ## 관련 문서
 
-- [Reporting Pipeline](architecture-reporting-pipeline.md)
-- [Daily Report Generator](component-daily-report-generator.md)
-- [Dashboard Backend](component-dashboard-backend.md)
-- [Dashboard Web](component-dashboard-web.md)
-- [클라우드 스토리지](architecture-cloud-storage.md)
+- [Reporting Pipeline](architecture-reporting-pipeline)
+- [Daily Report Generator](component-daily-report-generator)
+- [Dashboard Backend](component-dashboard-backend)
+- [Dashboard Web](component-dashboard-web)
+- [클라우드 스토리지](architecture-cloud-storage)
 

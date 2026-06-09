@@ -134,7 +134,7 @@ Factory B/C를 실제 공장 생산 데이터로 설명하지 않는다.
 
 ## 관련 문서
 
-- [Spoke 타입 비교](concept-spoke-types.md)
-- [Safety Score 모델](concept-risk-score.md)
-- [Lambda Data Processor](component-data-processor.md)
-- [S3 구조](reference-s3-structure.md)
+- [Spoke 타입 비교](concept-spoke-types)
+- [Safety Score 모델](concept-risk-score)
+- [Lambda Data Processor](component-data-processor)
+- [S3 구조](reference-s3-structure)

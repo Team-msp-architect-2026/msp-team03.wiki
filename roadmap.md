@@ -2,7 +2,7 @@
 
 기준일: 2026-06-09
 이 문서는 Aegis-Pi의 제품·기술 진행 계획을 정리한다. Wiki 개편 작업 계획은
-[PLAN.md](PLAN.md)에서 관리한다.
+[PLAN.md](PLAN)에서 관리한다.
 
 ## 현재 요약
 
@@ -83,8 +83,8 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 
 ## 관련 문서
 
-* [프로젝트 개요](project-overview.md)
-* [현재 상태](project-current-status.md)
-* [통합 Build/Destroy](operations-integrated-build-destroy.md)
-* [Data Dashboard 운영](operations-data-dashboard.md)
-* [Data Pipeline 운영](operations-data-pipeline.md)
+* [프로젝트 개요](project-overview)
+* [현재 상태](project-current-status)
+* [통합 Build/Destroy](operations-integrated-build-destroy)
+* [Data Dashboard 운영](operations-data-dashboard)
+* [Data Pipeline 운영](operations-data-pipeline)

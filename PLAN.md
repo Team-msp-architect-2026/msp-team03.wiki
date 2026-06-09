@@ -6,7 +6,7 @@
 ## 1. 목적
 
 이 문서는 이 저장소의 코드베이스를 기준으로 Wiki를 유지하기 위한 실행 계획이다. `PLAN.md`는 Wiki 작성·검증 규칙과
-페이지 구조를 관리하고, [roadmap.md](roadmap.md)는 제품·기술 진행 계획을 관리한다.
+페이지 구조를 관리하고, [roadmap.md](roadmap)는 제품·기술 진행 계획을 관리한다.
 
 ## 2. Source of Truth
 

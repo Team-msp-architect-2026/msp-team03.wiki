@@ -99,8 +99,8 @@ Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 
 ## 관련 문서
 
-* [현재 상태](project-current-status.md)
-* [로드맵](roadmap.md)
-* [시스템 아키텍처](architecture-system.md)
-* [Dashboard VPC 설계](architecture-dashboard-vpc.md)
-* [Data Pipeline 운영](operations-data-pipeline.md)
+* [현재 상태](project-current-status)
+* [로드맵](roadmap)
+* [시스템 아키텍처](architecture-system)
+* [Dashboard VPC 설계](architecture-dashboard-vpc)
+* [Data Pipeline 운영](operations-data-pipeline)

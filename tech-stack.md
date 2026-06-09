@@ -160,11 +160,11 @@ Daily Report는 Dashboard 기능이 아니라 EventBridge → Step Functions →
 `configs/runtime/runtime-config.yaml`은 이 저장소에는 존재하지 않는다. 원본
 Edge/Dashboard 저장소에 남은 참조 설정이며, 현재 Lambda DataProcessor는 이
 YAML을 읽지 않고 Terraform 환경변수와 코드 상수로 동작한다. 자세한 내용은
-[런타임 설정](reference-runtime-config.md)을 따른다.
+[런타임 설정](reference-runtime-config)을 따른다.
 
 ## 관련 문서
 
-- [시스템 아키텍처](architecture-system.md)
-- [현재 구현 상태](project-current-status.md)
-- [런타임 설정](reference-runtime-config.md)
-- [Safety Score 모델](concept-risk-score.md)
+- [시스템 아키텍처](architecture-system)
+- [현재 구현 상태](project-current-status)
+- [런타임 설정](reference-runtime-config)
+- [Safety Score 모델](concept-risk-score)

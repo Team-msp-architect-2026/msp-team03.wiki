@@ -269,8 +269,8 @@ hourly aggregate, daily merge, prompt, 생성/검증, S3 key 계약을 다룬다
 
 ## 관련 문서
 
-- [Reporting Pipeline](architecture-reporting-pipeline.md)
-- [Daily Report 운영](operations-daily-report.md)
-- [데이터 생명주기](architecture-data-lifecycle.md)
-- [Cloud Infra Collector](component-cloud-infra-collector.md)
+- [Reporting Pipeline](architecture-reporting-pipeline)
+- [Daily Report 운영](operations-daily-report)
+- [데이터 생명주기](architecture-data-lifecycle)
+- [Cloud Infra Collector](component-cloud-infra-collector)
 
