@@ -8,7 +8,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 기준: Phase 8 통합본
 
 ## 대표 아키텍처
-<img width="4022" height="3364" alt="agiespi_architecture_overview_final3 drawio" src="https://github.com/user-attachments/assets/5982182f-7a68-4e59-97e3-a2114f0a6b6f" />
+<img width="1000" height="1000" alt="agiespi_architecture_overview_final3 drawio" src="https://github.com/user-attachments/assets/5982182f-7a68-4e59-97e3-a2114f0a6b6f" />
 
 
 위 이미지는 전체 영역과 주요 흐름을 보여주는 대표 이미지다. 편집 가능한 원본이
