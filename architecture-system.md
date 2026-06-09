@@ -1,159 +1,167 @@
-# 🖥️ 시스템 아키텍처
+# 시스템 아키텍처
 
-> Aegis-Pi의 현재 구축 구조와 목표 확장 구조를 다이어그램으로 정리한다.
-
----
-
-## 📐 현재 검증 구조
-
-현재 검증된 구조는 **운영형 Spoke 1개(factory-a) + AWS EKS Hub + Tailscale Hub-Spoke 연결** 기준선이다. 비용 절감을 위해 AWS 리소스는 삭제된 상태를 기준으로 하며, 동일 구조는 Terraform/Ansible/build script로 재생성한다.
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     AWS EKS Hub                             │
-│  Region: ap-south-1  /  Cluster: AEGIS-EKS                  │
-│                                                             │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────────┐  │
-│  │   argocd     │  │ observability│  │      risk        │  │
-│  │              │  │              │  │  (후속)           │  │
-│  │  ArgoCD      │  │  Prometheus  │  │                  │  │
-│  │  GitOps      │  │  Agent       │  └──────────────────┘  │
-│  │  제어         │  │  Grafana     │  ┌──────────────────┐  │
-│  └──────────────┘  │  (AMP 연동)  │  │   ops-support    │  │
-│                    └──────────────┘  │  (후속)           │  │
-│                                      └──────────────────┘  │
-│  Admin UI: https://argocd.minsoo-tech.cloud                 │
-│            https://grafana.minsoo-tech.cloud                │
-└─────────────────────────────┬───────────────────────────────┘
-                              │ Tailscale Mesh VPN
-              ┌───────────────▼───────────────┐
-              │        factory-a              │
-              │  Raspberry Pi K3s 3-node      │
-              │                               │
-              │  master  10.10.10.10          │
-              │  worker1 10.10.10.11          │
-              │  worker2 10.10.10.12          │
-              │                               │
-              │  ┌──────────┐ ┌───────────┐   │
-              │  │monitoring│ │ ai-apps   │   │
-              │  │InfluxDB  │ │ BME280    │   │
-              │  │Prometheus│ │ Vision AI │   │
-              │  │Grafana   │ │ Audio AI  │   │
-              │  └──────────┘ └───────────┘   │
-              └───────────────────────────────┘
-```
+> 대표 이미지(`architecture.png`)와 현재 Terraform/운영 기준으로 Aegis-Pi 전체 시스템을 Factory Spoke, AWS managed/global services, Control / Management VPC, Data / Dashboard VPC로 나누어 설명한다.
 
 ---
 
-## 🎯 목표 구조
+## 전체 구획
 
-전체 MVP 완성 시 목표하는 Hub-Spoke 멀티 팩토리 구조다. 최신 기준은 1번 VPC를 Data / Dashboard VPC, 2번 VPC를 Control / Management VPC로 분리한다.
+현재 목표 구조는 네 영역을 분리한다.
 
+```text
+Factory Spokes
+  - factory-a: Raspberry Pi 3-node K3s 운영형 Spoke
+  - factory-b: Mac mini VM K3s 테스트베드
+  - factory-c: Windows VM K3s 테스트베드
+
+AWS managed / global services
+  - Cognito Hosted UI / Admin API
+  - Route 53 DNS
+  - CloudFront + WAF
+  - S3 SPA dashboard-web
+  - AWS IoT Core MQTT / Rules
+  - DynamoDB LATEST / HISTORY / GRAPH / CloudInfra Streams
+  - Lambda data processor, report generator, CloudInfra collectors
+  - S3 data raw / processed / reports
+
+Control / Management VPC (10.0.0.0/16)
+  - EKS Hub
+  - Hub ArgoCD
+  - Tailscale Connector / Operator
+  - Grafana
+  - AWS Load Balancer Controller
+
+Data / Dashboard VPC (10.20.0.0/16 기준)
+  - ALB HTTPS api.<도메인>
+  - ECS Fargate Backend
+  - Lambda notifier
+  - ElastiCache Redis
+  - RDS PostgreSQL
 ```
-factory-a / factory-b / factory-c
-  ├── 제어 경로
-  │     → 2번 VPC: Control / Management VPC
-  │     → EKS Hub / ArgoCD / Tailscale / Prometheus Agent / Grafana
-  │
-  └── 데이터 경로
-        → AWS IoT Core
-        → S3 raw
-        → 1번 VPC: Data / Dashboard VPC
-        → Event Processor / Risk Engine / Dashboard Web/API
-```
+
+Control / Management VPC는 배포와 운영 제어를 담당하고, Data / Dashboard VPC는 사용자 API와 대시보드 read path를 담당한다. 두 VPC는 직접 연결하지 않는다. Dashboard는 K3s, EKS, ArgoCD, Tailscale 관리 API를 직접 읽지 않고 DynamoDB, S3 processed/reports, RDS, Redis 같은 데이터 저장소와 캐시만 사용한다.
+
+대표 이미지의 Data / Dashboard VPC CIDR 표기는 논리 예시다. 현재 Terraform 기준은 `merge/infra/data-dashboard/variables.tf`의 `10.20.0.0/16`이며, Hub VPC `10.0.0.0/16`과 겹치지 않는다는 점이 운영 기준이다.
 
 ---
 
-## 🗂️ 네임스페이스 구성
+## 대표 이미지 기준 구조
 
-### Hub 네임스페이스
+```text
+Browser / 본사 관제 사용자
+  -> DNS / Cognito / CloudFront / S3 SPA
+  -> ALB HTTPS api.<도메인>
+  -> ECS Fargate Backend
+  -> DynamoDB / S3 / RDS / Redis
 
-| 네임스페이스 | 역할 | 주요 워크로드 |
-|---|---|---|
-| `argocd` | 멀티 Spoke 배포 제어 | ArgoCD, ApplicationSet |
-| `observability` | 메트릭 수집·쿼리 | Prometheus Agent, Grafana |
-| `risk` | 후속 위험 처리 검증 또는 공통 risk workload | Risk 관련 초기 워크로드 |
-| `ops-support` | 파이프라인 상태 집계 | Pipeline Status Aggregator |
+Dev & Build
+  -> GitHub Actions
+  -> ECR
+  -> Hub ArgoCD
+  -> Tailscale
+  -> Factory K3s API
 
-최신 목표 구조에서 사용자 대시보드와 Risk 계산의 주 실행 위치는 1번 Data / Dashboard VPC다. Hub EKS의 `risk` namespace는 전환/검증 단계의 배치 후보로 유지한다.
+Factory Spokes
+  -> MQTT Telemetry (mTLS over Public Internet)
+  -> AWS IoT Core
+  -> Lambda data processor
+  -> DynamoDB / S3 processed
+  -> Dashboard Backend read
+```
 
-### Spoke 네임스페이스 (factory-a 기준)
-
-| 네임스페이스 | 역할 | 주요 워크로드 |
-|---|---|---|
-| `argocd` | 로컬 GitOps 배포 제어 | ArgoCD |
-| `longhorn-system` | 분산 스토리지 | Longhorn |
-| `monitoring` | 로컬 관측 | InfluxDB, Prometheus, Grafana |
-| `ai-apps` | 센서·AI 워크로드 | BME280, Vision AI, Audio AI, Image Prepull |
+`factory-a`는 실제 Raspberry Pi K3s 3-node 운영형 Spoke다. `factory-b/c`는 멀티 Spoke 배포, topic/prefix 분리, 지연시간, Dashboard 카드 분리를 검증하는 VM 테스트베드이며 실제 센서 정확도 검증 환경으로 보지 않는다.
 
 ---
 
-## 🔗 Hub-Spoke 연결 방식
+## 색상별 흐름
 
-Hub와 Spoke는 **Tailscale Mesh VPN**으로 연결한다.
+대표 이미지의 선 색상은 역할 경계를 나타낸다.
 
-```
-Hub EKS (Tailscale Kubernetes Operator)
-    ↔  Tailnet (메시 네트워크)
-    ↔  factory-a-master (tag: aegis-spoke-prod, factory-a)
-    ↔  factory-b-node  (tag: aegis-spoke-testbed, factory-b)
-    ↔  factory-c-node  (tag: aegis-spoke-testbed, factory-c)
-```
-
-Hub의 ArgoCD는 Tailscale IP를 통해 각 Spoke의 K3s API에 접근하고,  
-ApplicationSet으로 공장별 워크로드를 선언적으로 배포·관리한다.
-
-현재 M2 기준으로 `factory-a-master` Tailnet 참여, EKS Hub Tailscale Operator, ArgoCD `factory-a` cluster 등록과 smoke Application Sync/Healthy까지 검증했다.
+| 색상 | 흐름 | 설명 |
+| --- | --- | --- |
+| 초록 실선 | MQTT 데이터 적재 | Edge Agent 또는 dummy generator가 MQTT mTLS로 AWS IoT Core 공개 endpoint에 telemetry를 송신한다. IoT Rule과 Lambda data processor가 DynamoDB LATEST/HISTORY/GRAPH와 S3 raw/processed를 갱신한다. |
+| 초록 점선 | 보고서 / 파생 데이터 | S3 data raw/processed/reports와 Bedrock 기반 report generator, CloudInfra read model 갱신처럼 사용자 화면의 파생 데이터를 만드는 경로다. |
+| 파랑 실선 | 사용자 / API | Browser가 CloudFront SPA와 ALB 뒤 ECS Backend를 사용한다. API는 Cognito JWT를 검증하고 DynamoDB/S3/RDS/Redis를 조회한다. |
+| 파랑 점선 | 인증 / OIDC / MFA | Browser가 Cognito Hosted UI로 로그인하고 JWT를 받아 SPA와 Backend 호출에 사용한다. GitHub Actions의 S3/CloudFront invalidation OIDC도 이 계열로 표현된다. |
+| 주황 실선 | WebSocket push | DynamoDB Streams가 Lambda notifier를 호출하고, notifier가 Redis Pub/Sub에 publish하면 ECS Backend가 WebSocket으로 브라우저에 변경을 push한다. |
+| 보라 실선 / 점선 | 배포 / 제어 | GitHub Actions가 ECR에 이미지를 push하고, Hub ArgoCD가 Tailscale을 통해 각 Factory K3s API에 GitOps sync를 수행한다. |
+| 회색 점선 | 조회 / read path | Dashboard Backend가 DynamoDB, S3, RDS, Redis 같은 read model과 메타데이터를 조회한다. 관리 API 직접 조회가 아니다. |
+| 빨강 X | VPC 직접 연결 없음 | Control / Management VPC와 Data / Dashboard VPC 사이에 VPC peering 또는 Transit Gateway 같은 직접 네트워크 연결을 두지 않는다. |
 
 ---
 
-## 🔄 ArgoCD 운영 모델 전환
+## 제어 경로
 
-현재 factory-a는 local ArgoCD가 Safe-Edge baseline을 관리한다. M3 배포 파이프라인과 함께 Hub ArgoCD 중심 구조로 단계적으로 전환한다.
+배포와 운영 제어는 Control / Management VPC의 EKS Hub가 담당한다.
 
-### 현재 구조
-
-```
-factory-a local ArgoCD
-  → monitoring  (InfluxDB, Prometheus, Grafana)
-  → ai-apps     (BME280, Vision AI, Audio AI)
-
-Hub ArgoCD
-  → 신규 workload만 담당 (edge-agent 등)
-```
-
-### 목표 구조
-
-```
-Hub ArgoCD (ApplicationSet)
-  → factory-a Safe-Edge baseline + edge-agent
-  → factory-b testbed workload
-  → factory-c testbed workload
+```text
+GitHub
+  -> GitHub Actions
+  -> Amazon ECR
+  -> Git manifest / Helm values
+  -> Hub ArgoCD (EKS)
+  -> Tailscale Connector
+  -> factory-a/b/c K3s API
+  -> workload rollout
 ```
 
-### 전환 전략
-
-```
-1단계: 병행 준비
-  factory-a local ArgoCD 기존 baseline 유지
-  Hub ArgoCD는 edge-agent 등 신규 workload만 관리
-
-2단계: Hub 관리 범위 확대
-  Hub ArgoCD에서 factory-a workload diff 확인
-  manual sync / prune 비활성으로 부분 이관
-
-3단계: local ArgoCD 비활성화
-  Hub ArgoCD Sync/Healthy 확인 후 local auto-sync 중지
-
-4단계: local ArgoCD 제거 또는 보관
-  안정 확인 후 argocd namespace cleanup
-```
-
-Hub 연결 장애(EKS / Tailscale / 인터넷) 중에는 신규 배포·롤백이 중단되지만, K3s runtime, Longhorn, 기존 Pod는 계속 동작한다. factory-a는 안정화 후 자주 CD하지 않는 대상이므로 이 트레이드오프는 MVP에서 수용 가능하다고 판단한다.
+Hub ArgoCD는 각 factory의 cluster Secret과 ApplicationSet을 기준으로 Spoke workload를 배포한다. `factory-a`에는 기존 local ArgoCD가 남아 있을 수 있지만, 신규 edge data-plane과 멀티 factory 배포의 목표 지점은 Hub ArgoCD다.
 
 ---
 
-> **관련 문서**
-> - [🔀 제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [📍 하드웨어 배치](architecture-hardware)
-> - [🧱 기술 스택](tech-stack)
+## 데이터 경로
+
+데이터는 Tailscale을 거치지 않는다.
+
+```text
+factory-a/b/c
+  -> edge-iot-publisher / dummy-data-generator
+  -> MQTT mTLS over Public Internet
+  -> AWS IoT Core / Rules
+  -> Lambda data processor
+  -> DynamoDB LATEST / HISTORY#STATE / GRAPH#5M / CLOUD#infra
+  -> S3 raw / processed / processed_agg / reports
+  -> Dashboard Backend read
+```
+
+S3 raw는 원본 보존, 재처리, 감사, 보고서 입력으로 사용한다. Dashboard의 현재 상태와 그래프는 DynamoDB read model과 S3 processed/reports를 우선 사용한다.
+
+---
+
+## 사용자/API 경로
+
+사용자는 Tailscale이나 Hub EKS에 접속하지 않는다.
+
+```text
+Browser
+  -> Route 53
+  -> CloudFront + WAF
+  -> S3 SPA dashboard-web
+  -> Cognito Hosted UI
+  -> ALB HTTPS api.<도메인>
+  -> ECS Fargate Backend
+  -> DynamoDB / S3 / RDS / Redis
+```
+
+Backend는 Cognito JWT를 앱 레벨에서 검증한다. 사용자와 공장 권한은 RDS PostgreSQL 메타데이터(`app_user`, `user_factory_access`, `factory`, `audit_log`)를 기준으로 필터링한다.
+
+---
+
+## Active / Optional / Retired
+
+| 상태 | 구성 |
+| --- | --- |
+| Active | Factory A K3s, Factory B/C VM Spoke, IoT Core, Lambda data processor, DynamoDB read model, S3 raw/processed/reports, Data / Dashboard VPC, ECS Fargate Backend, RDS PostgreSQL, Redis, Cognito, CloudFront, Hub EKS, ArgoCD, Tailscale Operator, Grafana, AWS Load Balancer Controller |
+| Optional | Admin UI ALB, Tailscale 기반 ArgoCD/Grafana UI Service, Bedrock report generator 확장, WAF/IP 제한 강화 |
+| Retired / 과거 이력 | AMP, Hub Prometheus Agent, Hub risk-normalizer 파드 기반 Risk 계산 |
+
+---
+
+## 관련 문서
+
+- [제어 플레인 & 데이터 플레인](architecture-control-data-plane)
+- [하드웨어 배치 & 인프라 구성](architecture-hardware)
+- [Hub EKS 네임스페이스](architecture-hub-namespaces)
+- [Tailscale Mesh VPN](architecture-tailscale-mesh)
+- [Dashboard VPC 설계](architecture-dashboard-vpc)
+- [데이터 생명주기](architecture-data-lifecycle)

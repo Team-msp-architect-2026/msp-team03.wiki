@@ -1,131 +1,158 @@
-# 📺 관제 화면 — 사용자 플로우
+# Dashboard 사용자 흐름
 
-> 본사 관제 담당자가 공장 위험 상태를 확인하고 대응에 이르기까지의 흐름을 정의한다.
+> 실제 React SPA에서 로그인한 사용자가 권한 범위 안의 공장과 시스템 상태를
+> 확인하고 보고서 또는 사용자 관리 작업으로 이동하는 흐름이다.
 
----
+## 1. 로그인과 callback
 
-## 👤 주요 사용자
+1. 사용자가 `/login`에서 `Cognito로 로그인`을 누른다.
+2. SPA가 Cognito Hosted UI로 Authorization Code + PKCE 로그인을 시작한다.
+3. Cognito가 `/callback`으로 authorization code를 돌려준다.
+4. `oidc-client-ts`가 code를 token으로 교환하고 브라우저 session을 저장한다.
+5. 성공하면 `/`로 이동하고, 실패하면 오류와 `다시 시도` 버튼을 표시한다.
 
-| 사용자 | 역할 | 접근 방식 |
-|---|---|---|
-| 본사 관제 담당자 (1차) | 여러 공장 위험 상태를 중앙에서 파악하고 대응 판단 | Dashboard VPC, Route53/ALB/WAF/Auth |
-| 현장 운영자 (2차) | 자신의 공장 센서·시스템 상태 확인 | 현장 Grafana (`http://10.10.10.202`) |
-| 배포 담당 개발자 (2차) | ArgoCD sync 상태, 배포 이상 확인 | ArgoCD Admin UI |
+보호 route에 session 없이 접근하면 `/login`으로 이동한다. 로그인 성공만으로
+앱 권한이 생기지는 않는다. Backend가 Cognito `sub`에 대응하는 RDS 사용자를
+찾지 못하거나 disabled 상태이면 API는 `403`을 반환한다.
 
-MVP 기준 사용자는 **본사 관제 담당자**다.
+## 2. Fleet 전체 개요
 
----
+`/`는 Backend가 현재 사용자에게 허용한 공장만 표시한다.
 
-## 🔄 MVP 기본 흐름 (6단계)
+확인 순서:
 
-```
-1. 메인 관제 화면 진입
-       ↓
-2. 공장별 위험 카드 스캔
-       ↓
-3. 우선 대응 대상 공장 식별
-       ↓
-4. 원인 축 분리 — 센서/AI vs 시스템
-       ↓
-5. 최근 로그로 상태 변화 시간 확인
-       ↓
-6. 공장 상세 화면 또는 운영 대응으로 이어짐
-```
+1. Fleet Safety Pulse에서 공장별 안전 점수 위치와 위험/주의/안전 개수를 본다.
+2. Factories 카드에서 안전 점수, 위험 level, node ready, pipeline 상태,
+   10분 추이, `top_causes`를 비교한다.
+3. 최근 10분 위험 level 변화 목록을 전체 또는 공장별로 필터링한다.
+4. 공장 카드 또는 Sidebar 공장 항목을 눌러 상세로 이동한다.
 
----
+수동 새로고침과 `Off/5s/10s/30s/1m` 자동 새로고침을 지원한다. 최초 로드 실패,
+공장 0개, 최근 악화 전환 0건은 서로 다른 상태로 표시한다.
 
-## 📋 단계별 상세
+## 3. Factory Detail
 
-### 1 · 화면 진입
+`/factory/:factoryId`는 선택한 공장의 현재 상태를 표시한다. 권한 없는 공장 URL을
+직접 입력하면 Backend가 `403`을 반환한다.
 
-관제 담당자는 Tailscale/VPN 없이 Route53 도메인을 통해 Dashboard에 접근한다. Auth 통과 후 메인 관제 화면이 표시된다.
+상단 hero에서 다음을 먼저 본다.
 
-### 2 · 공장 상태 스캔
+- 공장 ID와 환경 유형
+- 현재 safety score와 risk level
+- pipeline 상태와 stale 여부
+- 최근 10분 score 추이
+- node ready 수와 마지막 갱신 시각
 
-상단의 공장별 위험 카드를 훑는다.
+### Overview
 
-확인 포인트:
-- 어떤 공장이 🔴 위험 상태인지
-- 어떤 공장이 🟡 주의 상태인지
-- 최근 10분 동안 Risk Score가 상승 중인지
+- `risk.top_causes` 상위 3개
+- 온도, 습도, 기압 현재 평균
+- fire/fall/bend AI 점수와 abnormal sound
+- node/workload 요약
+- BME280, camera, microphone 상태
+- heartbeat와 spool write 상태
 
-### 3 · 우선 대응 대상 식별
+### Environment History
 
-| 우선순위 | 기준 |
-|---|---|
-| 1순위 | 🔴 위험 상태 공장 |
-| 2순위 | Risk Score 상승 중인 공장 |
-| 3순위 | 이상 시스템 개수가 많은 공장 |
+`1h`, `6h`, `12h`, `24h` selector로 안전 점수, 환경 센서, AI 점수를 본다.
 
-같은 위험도라면 상태가 악화 중인 공장을 먼저 확인한다.
+- `1h`: `HISTORY#STATE` 원시 snapshot
+- `6h/12h/24h`: `GRAPH#5M` 또는 재집계 bucket
+- 장기 구간: 평균/최소/최대, 변동 음영, AI spike marker 표시
 
-### 4 · 원인 축 분리
+### Infrastructure
 
-사용자는 원인을 두 축으로 나눠 파악한다.
+- node별 Ready, CPU, Memory, Disk, network 상태
+- CPU/Memory/Disk history chart
+- workload 상태, ready container, 배치 node, restart count
+- device, heartbeat, pipeline 상세
 
-**센서/AI 축** — 현장 이상 여부
+### Timeline
 
-```
-온도 / 습도 현황
-화재·넘어짐·굽힘 AI 감지 결과
-이상 소음 감지 결과
-최근 추세 (상승/하락/안정)
-```
+`10m`, `1h`, `6h`, `24h`, `CUSTOM` 범위를 선택한다. Custom 범위는 최근 24시간
+안에서 시작/종료 날짜와 시간을 고른다.
 
-**시스템 축** — 수집·인프라 이상 여부
+Timeline은 snapshot 전체를 로그처럼 나열하지 않는다. risk level 변화 또는
+safety score 10점 이상 변화를 event로 파생한다. 1시간을 넘는 집계 데이터에는
+원인 정보가 없을 수 있음을 source label로 구분한다.
 
-```
-Edge Agent 연결 상태
-노드 Ready 상태
-카메라·마이크 장치 상태
-데이터 수집 파이프라인 상태 (pipeline_status)
-```
+### 실시간과 새로고침
 
-두 축을 동시에 보는 이유는 "센서 값이 없다"는 것이 현장이 안전해서인지, 수집이 끊겨서인지를 구분해야 하기 때문이다.
+공장 상세는 WebSocket update를 현재 상태와 10분 trend에 반영한다. 연결이
+재시도 중이거나 offline이어도 REST 수동/자동 새로고침을 사용할 수 있다.
+탭은 처음 방문한 뒤 mount 상태를 유지해 되돌아올 때 cache를 보존한다.
 
-### 5 · 시간 흐름 확인
+## 4. Cloud Infra
 
-최근 로그에서 아래를 확인한다.
+System 권한이 있으면 Sidebar의 `System > 클라우드 인프라`에서
+`/cloud-infra`로 이동한다.
 
-- 상태가 언제 바뀌었는가
-- 이상이 언제 시작되었는가
-- 복구가 있었는가
-- 최근 주요 운영 이벤트가 무엇인가
+1. overall status, fast/slow age, stale badge를 본다.
+2. Health strip과 component matrix에서 문제 영역을 좁힌다.
+3. 데이터 파이프라인, Dashboard runtime, Redis/RDS, 공장 최신성,
+   EKS/ArgoCD, S3 최신성을 상세 확인한다.
+4. collector가 제공한 `reasons[]`와 `errors[]`로 상태 근거를 확인한다.
+5. 최근 1시간 상태 흐름을 확인한다.
 
-### 6 · 대응
+LATEST item이 없으면 오류가 아니라 `Cloud infra 수집 대기`를 표시한다.
+`unknown`은 측정 실패 또는 오래된 상태이며 `critical`과 구분한다.
 
-확인 결과에 따라 이어지는 행동이 갈린다.
+System 메뉴가 숨겨져 있어도 이것만으로 인가가 완료된 것은 아니다. URL이나 API를
+직접 호출하면 Backend의 System 권한 검사에서 `403`이 강제된다.
 
-```
-센서/AI 이상 확인 → 현장 운영자에게 전달
-시스템/파이프라인 이상 → 개발자/운영자 조치 요청
-배포 이상 → ArgoCD 확인
-이상 없음 (정상 판정) → 모니터링 유지
-```
+## 5. Reports
 
----
+`/reports`는 모든 로그인 사용자에게 Sidebar 메뉴가 보이지만 selector의 내용은
+권한에 따라 달라진다.
 
-## ⚠️ 예외 흐름
+1. 허용된 공장을 고른다.
+2. 최근 날짜 shortcut 또는 date picker로 날짜를 고른다.
+3. Markdown 일간 보고서를 읽는다.
+4. PDF 인쇄 또는 Word `.docx`로 내보낸다.
 
-| 상황 | 화면 처리 |
-|---|---|
-| 데이터 미수신 (heartbeat miss) | `pipeline_status` 이상으로 표시, "데이터 없음" 카드 표시 |
-| 센서값 null | "미수신" 또는 "확인 필요" 상태로 처리, 정상 값으로 해석하지 않음 |
-| 운영형 Spoke 배포 실패 | 수동 확인 유도, 자동 롤백 없음 |
-| 테스트베드형 Spoke 배포 실패 | 자동 롤백 허용 |
-| S3 적재 지연 | `s3_ingest_delay` 항목으로 표시 |
+System 권한이 있는 사용자에게만 별도 `cloud-infra` selector가 표시된다.
+Backend도 Cloud Infra 보고서 조회에 System 권한을 강제한다. 보고서가 없으면
+`404`를 일반 API 오류와 구분해 아직 생성되지 않은 상태로 안내한다.
 
----
+## 6. User Management
 
-## 🎯 사용자 경험 목표
+`super_admin` 또는 legacy `org_admin`은 Sidebar의 `사용자 관리`에서
+`/admin/users`로 이동한다.
 
-- 숫자보다 상태를 먼저 이해할 수 있어야 한다.
-- 한 화면 안에서 **위험 → 원인 → 시간 흐름**을 따라갈 수 있어야 한다.
-- 테스트베드형 Spoke도 운영형과 동일한 관제 구조 안에서 검증 가능해야 한다.
+가능한 작업:
 
----
+- active 사용자 목록과 역할 필터
+- 신규 사용자 생성
+- 이름, 역할, System 권한, 공장 배정 수정
+- 사용자 삭제
 
-> **관련 문서**
-> - [📺 관제 화면 — 화면 구성 계획](dashboard-screen-design)
-> - [📺 관제 화면 — 데이터 모델](dashboard-data-model)
-> - [⚙️ Pipeline Status Aggregator](component-pipeline-status-aggregator)
+현재 생성/수정 UI는 `super_admin`과 `factory_admin`만 선택하게 한다.
+`super_admin`은 전체 공장과 System 권한을 가지며 개별 공장 grant를 두지 않는다.
+`factory_admin`은 선택한 공장에 `admin` grant를 받고, Cloud Infra 권한은
+`can_view_system` checkbox로 별도 부여한다.
+
+생성/삭제는 Cognito와 RDS를 함께 변경한다. 실패하면 완료로 표시하지 않으며,
+Backend는 audit log에 actor와 작업을 기록한다.
+
+## 7. 로그아웃
+
+Sidebar 하단의 로그아웃을 누르면:
+
+1. 로컬 OIDC user를 제거한다.
+2. Cognito Hosted UI `/logout`으로 이동한다.
+3. 설정된 logout URI로 돌아온다.
+
+## 역할별 대표 흐름
+
+| 역할 | Fleet/Factory | Cloud Infra | Reports | User Management |
+|---|---|---|---|---|
+| `super_admin` | 모든 공장 | 가능 | 모든 공장 + Cloud Infra | 가능 |
+| `factory_admin`, `can_view_system=false` | 배정 공장만 | 불가 | 배정 공장만 | 불가 |
+| `factory_admin`, `can_view_system=true` | 배정 공장만 | 가능 | 배정 공장 + Cloud Infra | 불가 |
+| legacy `org_admin` | 모든 공장 | 가능 | 모든 공장 + Cloud Infra | 가능 |
+| legacy `viewer` | 배정 공장만 | 설정에 따라 가능 | 배정 공장, System 권한 시 Cloud Infra | 불가 |
+
+> 관련 문서
+> - [Dashboard Web](component-dashboard-web)
+> - [Dashboard 화면 설계](dashboard-screen-design)
+> - [인증과 RBAC](security-auth-rbac)

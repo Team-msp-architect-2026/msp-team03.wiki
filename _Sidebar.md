@@ -1,87 +1,97 @@
-# 🛡️ Aegis-Pi Wiki
+# Aegis-Pi Wiki
 
----
+[홈](Home.md)
 
-🏠 [홈](https://github.com/Team-msp-architect-2026/msp-team03/wiki/Home)
+## 시작하기
 
----
+* [프로젝트 개요](project-overview.md)
+* [현재 상태](project-current-status.md)
+* [로드맵](roadmap.md)
+* [기술 스택](tech-stack.md)
+* [Wiki 개편 및 유지보수 계획](PLAN.md)
 
-🎯 **프로젝트 개요**
-* [🎯 프로젝트 개요](https://github.com/Team-msp-architect-2026/msp-team03/wiki/project-overview)
-* [🧱 기술 스택](https://github.com/Team-msp-architect-2026/msp-team03/wiki/tech-stack)
-* [🚀 로드맵](https://github.com/Team-msp-architect-2026/msp-team03/wiki/roadmap)
+## 핵심 개념
 
----
+* [위험 관제 구조](concept-risk-monitoring.md)
+* [Safety Score 모델](concept-risk-score.md)
+* [Spoke 타입 비교](concept-spoke-types.md)
 
-🧠 **핵심 개념**
-* [🧠 위험 관제 구조](https://github.com/Team-msp-architect-2026/msp-team03/wiki/concept-risk-monitoring)
-* [📊 Risk Score 모델](https://github.com/Team-msp-architect-2026/msp-team03/wiki/concept-risk-score)
-* [🧩 Spoke 타입 비교](https://github.com/Team-msp-architect-2026/msp-team03/wiki/concept-spoke-types)
+## 시스템 아키텍처
 
----
+* [시스템 아키텍처](architecture-system.md)
+* [제어 플레인 & 데이터 플레인](architecture-control-data-plane.md)
+* [하드웨어 배치](architecture-hardware.md)
+* [Hub EKS 네임스페이스](architecture-hub-namespaces.md)
+* [Tailscale Mesh VPN](architecture-tailscale-mesh.md)
+* [Dashboard VPC 설계](architecture-dashboard-vpc.md)
 
-🏗️ **아키텍처**
-* [🖥️ 시스템 아키텍처](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-system)
-* [🔀 제어 플레인 & 데이터 플레인](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-control-data-plane)
-* [📍 하드웨어 배치](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-hardware)
-* [💾 데이터 생명주기](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-data-lifecycle)
-* [💾 로컬 스토리지](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-local-storage)
-* [☁️ 클라우드 스토리지](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-cloud-storage)
-* [📡 IoT 데이터 계약](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-iot-data-contract)
-* [🏗️ Hub EKS 네임스페이스](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-hub-namespaces)
-* [🌐 Tailscale Mesh VPN](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-tailscale-mesh)
-* [🛡️ Dashboard VPC 설계](https://github.com/Team-msp-architect-2026/msp-team03/wiki/architecture-dashboard-vpc)
+## 데이터 및 실시간 처리
 
----
+* [데이터 생명주기](architecture-data-lifecycle.md)
+* [로컬 스토리지](architecture-local-storage.md)
+* [클라우드 스토리지](architecture-cloud-storage.md)
+* [데이터 조회 모델](architecture-data-read-models.md)
+* [실시간 갱신 구조](architecture-realtime-update.md)
+* [IoT 데이터 계약](architecture-iot-data-contract.md)
+* [Reporting Pipeline](architecture-reporting-pipeline.md)
 
-⚙️ **컴포넌트**
-* [⚙️ Edge Agent](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-edge-agent)
-* [⚙️ Factory-A Log Adapter](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-factory-a-log-adapter)
-* [⚙️ Dummy Sensor](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-dummy-sensor)
-* [⚙️ Edge IoT Publisher](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-edge-iot-publisher)
-* [⚙️ Lambda Data Processor](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-data-processor)
-* [⚙️ Risk Normalizer](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-risk-normalizer)
-* [⚙️ Risk Score Engine](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-risk-score-engine)
-* [⚙️ Pipeline Status Aggregator](https://github.com/Team-msp-architect-2026/msp-team03/wiki/component-pipeline-status-aggregator)
+## 컴포넌트
 
----
+* [Edge Agent 개념](component-edge-agent.md)
+* [Factory-A Log Adapter](component-factory-a-log-adapter.md)
+* [Dummy Sensor](component-dummy-sensor.md)
+* [Edge IoT Publisher](component-edge-iot-publisher.md)
+* [Lambda Data Processor](component-data-processor.md)
+* [Risk Normalizer](component-risk-normalizer.md)
+* [Risk Score Engine](component-risk-score-engine.md)
+* [Pipeline Status Aggregator](component-pipeline-status-aggregator.md)
+* [Graph Aggregator 5m](component-graph-aggregator.md)
+* [Cloud Infra Collector](component-cloud-infra-collector.md)
+* [Daily Report Generator](component-daily-report-generator.md)
+* [Risk Alert Dispatcher](component-risk-alert-dispatcher.md)
+* [Image Snapshot Pipeline](component-image-snapshot-pipeline.md)
 
-📺 **관제 화면**
-* [👤 사용자 플로우](https://github.com/Team-msp-architect-2026/msp-team03/wiki/dashboard-user-flow)
-* [🖼️ 화면 구성](https://github.com/Team-msp-architect-2026/msp-team03/wiki/dashboard-screen-design)
-* [🗄️ 데이터 모델](https://github.com/Team-msp-architect-2026/msp-team03/wiki/dashboard-data-model)
+## Dashboard
 
----
+* [Dashboard Backend](component-dashboard-backend.md)
+* [Dashboard Web](component-dashboard-web.md)
+* [사용자 플로우](dashboard-user-flow.md)
+* [화면 구성](dashboard-screen-design.md)
+* [데이터 모델](dashboard-data-model.md)
 
-🎬 **운영 시나리오**
-* [🟢 평시 운영](https://github.com/Team-msp-architect-2026/msp-team03/wiki/scenario-normal-operation)
-* [🟠 이상 감지](https://github.com/Team-msp-architect-2026/msp-team03/wiki/scenario-anomaly-detection)
-* [🔴 Failover & 복구](https://github.com/Team-msp-architect-2026/msp-team03/wiki/scenario-failover-recovery)
+## 보안
 
----
+* [인증과 RBAC](security-auth-rbac.md)
 
-🚀 **운영 가이드**
-* [🚀 Hub 재시작](https://github.com/Team-msp-architect-2026/msp-team03/wiki/operations-hub-rebuild)
-* [🔧 factory-b/c 테스트베드](https://github.com/Team-msp-architect-2026/msp-team03/wiki/operations-factory-bc-testbed)
+## 운영
 
----
+* [Hub 재시작](operations-hub-rebuild.md)
+* [Factory B/C 테스트베드](operations-factory-bc-testbed.md)
+* [Data Dashboard 운영](operations-data-dashboard.md)
+* [Data Pipeline 운영](operations-data-pipeline.md)
+* [Daily Report 운영](operations-daily-report.md)
+* [Alerting 운영](operations-alerting.md)
+* [Image Snapshot 운영](operations-image-snapshot.md)
+* [통합 Build/Destroy](operations-integrated-build-destroy.md)
 
-📋 **참조**
-* [📋 런타임 설정](https://github.com/Team-msp-architect-2026/msp-team03/wiki/reference-runtime-config)
-* [📋 S3 구조](https://github.com/Team-msp-architect-2026/msp-team03/wiki/reference-s3-structure)
+## 시나리오
 
----
+* [평시 운영](scenario-normal-operation.md)
+* [이상 감지](scenario-anomaly-detection.md)
+* [Failover & 복구](scenario-failover-recovery.md)
 
-🐛 **트러블슈팅**
-* [🐛 AWS Hub](https://github.com/Team-msp-architect-2026/msp-team03/wiki/troubleshooting-aws-hub)
+## ADR
 
----
+* [K3s vs Greengrass](adr-k3s-vs-greengrass.md)
+* [Foundation / Hub 분리](adr-foundation-hub-split.md)
+* [IoT Core 채택](adr-iot-core.md)
+* [Dashboard VPC 독립 설계](adr-dashboard-vpc.md)
+* [AI Snapshot: PVC에서 hostPath로 변경](adr-snapshot-to-hostpath.md)
+* [Failback: K8s CronJob에서 OS Cron으로 변경](adr-failback-os-cron.md)
+* [DynamoDB: data-pipeline에서 foundation으로 이관](adr-dynamodb-to-foundation.md)
 
-🏛️ **설계 결정 (ADR)**
-* [K3s vs Greengrass](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-k3s-vs-greengrass)
-* [Foundation / Hub 분리](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-foundation-hub-split)
-* [IoT Core 채택](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-iot-core)
-* [Dashboard VPC 독립 설계](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-dashboard-vpc)
-* [AI Snapshot: PVC → hostPath](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-snapshot-to-hostpath)
-* [Failback: K8s CronJob → OS Cron](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-failback-os-cron)
-* [DynamoDB: data-pipeline → foundation](https://github.com/Team-msp-architect-2026/msp-team03/wiki/adr-dynamodb-to-foundation)
+## 참조 및 문제 해결
+
+* [런타임 설정](reference-runtime-config.md)
+* [S3 구조](reference-s3-structure.md)
+* [AWS Hub 문제 해결](troubleshooting-aws-hub.md)

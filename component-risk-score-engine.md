@@ -1,156 +1,123 @@
 # ⚙️ 컴포넌트 — Risk Score Engine
 
-> 공장별 Risk Score를 계산하고, 관제 화면이 조회할 latest status store를 갱신하는 컴포넌트다.
+> 현재 Risk Score Engine은 독립 서비스가 아니라 Lambda Data Processor 내부의 `processor/risk.py` 모듈이다.
 
 ---
 
 ## 🎯 역할
 
-Risk Score Engine은 Aegis-Pi 데이터 플레인의 최종 처리 단계다.
+Risk Score Engine은 정규화된 `factory_state`, 최신 `infra_state`, `pipeline_status`를 합쳐 공장별 Safety Score를 계산한다.
 
-```
-Risk Normalizer
-  → 정규화된 payload
-  → Risk Score Engine   ← 이 컴포넌트
-  → S3 processed        (장기 보존·재처리용)
-  → latest status store 또는 S3 latest (Dashboard VPC 조회용)
-  → Prometheus-compatible metrics (AMP/Grafana 선택 노출)
+```text
+normalize_factory_state()
+latest infra_state
+pipeline_status
+  -> processor.risk.calculate()
+  -> risk.score / risk.level / top_causes / gates
+  -> DynamoDB LATEST.risk
+  -> S3 processed risk_score 또는 state_snapshot
 ```
 
-단일 메시지 변환이 아니라 **공장별 최근 상태를 유지하는 상태 기반 계산**을 수행한다. 이전 상태와 현재 상태를 비교해 score_delta, 상태 전환(안전 → 주의 → 위험)을 판정한다.
+필드명은 기존 계약과 호환하기 위해 `risk.score`를 유지하지만, 점수 의미는 **높을수록 안전**이다.
 
 ---
 
-## 📊 Risk Score 계산 구조
+## 📦 구현 위치
 
-Risk Score는 8개 입력 필드의 가중 합산으로 산출된다.
-
-| 필드 | 가중치 | 단위 | 의미 |
-|---|---|---|---|
-| `node_status` | 20% | status | 노드 Ready 비율 |
-| `temperature` | 15% | celsius | 환경 온도 |
-| `pod_health` | 15% | status | Running Pod 비율 |
-| `data_freshness` | 15% | seconds | 마지막 수신 후 경과 시간 |
-| `humidity` | 10% | percent | 환경 습도 |
-| `ai_event_rate` | 10% | events/hour | AI 이벤트 발생 빈도 |
-| `storage_pressure` | 10% | percent | 스토리지 사용률 |
-| `network_reachability` | 5% | status | 네트워크 도달 가능 여부 |
-
-`camera_snapshot`과 `audio_level`은 `display: true`로 화면에는 표시하지만 `risk_enabled: false`로 Score 계산에는 포함하지 않는다.
-
----
-
-## ⚖️ 가중치 적용 방식
-
-가중치는 `configs/runtime/runtime-config.yaml`의 `global.fields` 섹션에 정의한다.
-
-공장별로 가중치를 다르게 설정할 수 있다. 예를 들어 factory-c는 `network_reachability` 가중치를 5%에서 10%로 높이고 `storage_pressure`를 10%에서 5%로 낮춘다. 재정의하지 않은 필드는 global 기본값을 따른다.
-
-```yaml
-global:
-  risk_score:
-    max_total_weight: 100   # risk_enabled=true 필드 합산 기준
-
-factories:
-  factory-c:
-    fields:
-      network_reachability:
-        weight: 10
-      storage_pressure:
-        weight: 5
+```text
+merge/apps/data-processor/processor/risk.py
 ```
+
+Lambda 내부 호출 위치:
+
+| 경로 | 계산 방식 |
+|---|---|
+| `factory_state` 수신 | 현재 factory_state + 최신 infra_state + pipeline_status |
+| `infra_state` 수신 | 최신 factory_state가 있으면 현재 infra_state로 재계산 |
+| `refresh_pipeline_status` | 새 메시지가 없어도 최신 factory_state/infra_state + 현재 freshness로 재계산 |
 
 ---
 
 ## 🟢 판정 기준
 
-| 상태 | Score 범위 | 표시 |
-|---|---|---|
-| 안전 | 낮음 | 🟢 안전 |
-| 주의 | 중간 | 🟡 주의 |
-| 위험 | 높음 | 🔴 위험 |
+| 상태 | Score 범위 |
+|---|---:|
+| `safe` | 85~100 |
+| `warning` | 50~84 |
+| `danger` | 0~49 |
 
-정확한 threshold는 `runtime-config.yaml` 내 공장 프로파일 dummy_data 설정(warning_threshold, critical_threshold)을 기준으로 결정된다.
-
----
-
-## 📤 출력
-
-### S3 processed
-
-장기 보존 및 재처리 목적으로 저장된다.
-
-```text
-s3://aegis-bucket-data/processed/risk-score/{factory_id}/{date}/{message_id}.json
-```
-
-### latest status store
-
-Dashboard VPC의 Web/API가 최신 상태를 빠르게 조회하기 위한 저장소다.
-
-```text
-저장 방식: latest object/table 중 MVP 구현에서 확정
-조회 방식: Dashboard API IAM read-only 권한
-```
-
-각 공장의 최신 Risk Score, 상태(안전/주의/위험), 필드별 현황, top causes를 포함한다.
-
-### Prometheus-compatible metrics (선택)
-
-AMP/Grafana에서 Risk 결과를 함께 시각화할 수 있도록 Prometheus metric을 노출할 수 있다.
-
-```text
-aegis_factory_risk_score{factory_id="factory-a"} 42.5
-aegis_factory_status{factory_id="factory-a", status="warning"} 1
-```
+테스트 기준도 이 방향을 검증한다. 정상 입력은 `score=100`, `level=safe`이며, AI critical 또는 freshness outage는 danger로 cap된다.
 
 ---
 
-## 🗂️ 배치 기준
+## ⚖️ 계산 방식
 
-```
-Data / Dashboard VPC
-  └── Private App Subnet
-        ├── Event Processor / Risk Normalizer
-        └── Risk Score Engine   ← 이 컴포넌트
-```
+1. 각 입력 지표를 0.0~1.0 위험 비율로 변환한다.
+2. 지표별 weight와 곱해 weighted contribution을 만든다.
+3. `base_score = 100 - contribution 합계`를 계산한다.
+4. gate를 적용해 최종 score를 cap한다.
+5. severity/contribution 기준으로 `top_causes` 최대 5개를 반환한다.
 
-최신 목표 구조에서는 Risk Engine을 1번 Data / Dashboard VPC 처리 영역에 둔다. 전환/검증 단계에서는 Hub EKS `risk` namespace에 임시 배치할 수 있지만, 사용자 Dashboard API와 같은 데이터 평면에서 processed/latest 결과를 관리하는 방향이 장기 기준이다.
+출력 필드:
 
----
-
-## 🔧 M4 구현 위치
-
-초기 설계에서는 Risk Score Engine을 독립 서비스로 두는 방안을 검토했다. M4 구현에서는 Lambda `data-processor` 내부 모듈로 통합했다.
-
-| 항목 | 내용 |
+| 필드 | 의미 |
 |---|---|
-| **구현 위치** | `apps/data-processor/processor/risk.py` |
-| **실행 단위** | AWS Lambda (`data-processor`) — `factory_state` 메시지 수신 시 호출 |
-| **출력** | DynamoDB `aegis-factory-status` 테이블 LATEST 항목 + S3 `processed/{factory_id}/risk_score/` |
+| `score` | gate 적용 후 최종 Safety Score |
+| `base_score` | weighted contribution만 반영한 점수 |
+| `level` | 최종 상태 |
+| `base_level` | base score 기준 상태 |
+| `top_causes` | 관제 화면에 표시할 상위 원인 |
+| `gates` | score cap을 만든 조건 목록 |
 
-### MVP 활성 필드
+---
 
-M4 MVP에서는 환경 센서·AI 관련 3개 필드만 활성화되어 있다. 인프라 기반 지표는 M6에서 추가한다.
+## 📊 현재 활성 입력
 
-| 필드 | 가중치 | M4 상태 |
-|---|---|---|
-| `temperature` | 15% | ✅ 활성 |
-| `humidity` | 10% | ✅ 활성 |
-| `ai_event_rate` | 10% | ✅ 활성 |
-| `node_status` | 20% | ⏳ M6 추가 예정 |
-| `pod_health` | 15% | ⏳ M6 추가 예정 |
-| `data_freshness` | 15% | ⏳ M6 추가 예정 |
-| `storage_pressure` | 10% | ⏳ M6 추가 예정 |
-| `network_reachability` | 5% | ⏳ M6 추가 예정 |
+| 필드 | weight | threshold 또는 계산 기준 |
+|---|---:|---|
+| `temperature` | 10 | warning 32도, critical 38도 |
+| `humidity` | 5 | warning 70%, critical 85% |
+| `pressure` | 5 | low 990/970hPa, high 1030/1050hPa |
+| `ai_event_rate` | 15 | fire/fall/bend peak, abnormal sound 보정 |
+| `node_status` | 20 | NotReady node 비율 |
+| `pod_health` | 15 | 미준비 workload 비율 |
+| `device_availability` | 10 | bme280/camera/microphone unavailable 비율 |
+| `data_freshness` | 10 | pipeline_status와 latest infra age |
+| `storage_pressure` | 5 | node disk usage max, warning 75%, critical 90% |
+| `network_reachability` | 5 | node reachability 불량 비율 |
 
-현재 유효 가중치 합은 35%이며, Score는 이 범위 내에서 100점 만점으로 환산된다.
+---
 
-`apps/risk-score-engine/` 디렉터리는 설계 검토용 placeholder로 남아 있으며, 실제 계산 로직은 Lambda 내부에 있다.
+## 🚧 Gate와 Cap
+
+위험 조건은 최종 점수를 강제로 낮출 수 있다.
+
+| 조건 | cap |
+|---|---|
+| warning gate 존재 | 최종 score 최대 84 |
+| danger gate 존재 | 최종 score 최대 49 |
+| `nodes_all_not_ready` | 최종 score 0 |
+| `pipeline_status_outage` | 최종 score 0 |
+
+`pipeline_status_outage`는 latest infra age가 300초를 넘으면 발생한다. 이 경우 최근 센서값이 정상이어도 데이터가 끊겼으므로 `danger`로 표시한다.
+
+---
+
+## 🔧 Runtime Config 제한
+
+`configs/runtime/runtime-config.yaml`은 현재 Lambda Risk 계산에 연결되어 있지 않다. weight, threshold, factory별 override는 `processor/risk.py` 상수로 고정되어 있다.
+
+따라서 “factory-b/c별 다른 threshold” 같은 설명은 현재 구현 기준이 아니다. 공장별 override를 적용하려면 runtime config를 Lambda package 또는 환경 입력으로 연결하고 테스트를 추가해야 한다.
+
+---
+
+## 🚫 독립 배포 여부
+
+Risk Score Engine은 별도 ECS/K8s/Lambda로 배포되지 않는다. 현재 배포 단위는 `data-processor` Lambda이며, 독립 `apps/risk-score-engine/` 설명은 레거시 placeholder로 취급한다.
 
 ---
 
 > **관련 문서**
-> - [⚙️ Risk Normalizer](component-risk-normalizer)
-> - [📊 핵심 개념 — Risk Score 모델](concept-risk-score)
-> - [📺 관제 화면 — 데이터 모델](dashboard-data-model)
+> - [📊 Safety Score 모델](concept-risk-score)
+> - [⚙️ Data Processor](component-data-processor)
+> - [⚙️ Pipeline Status Aggregator](component-pipeline-status-aggregator)

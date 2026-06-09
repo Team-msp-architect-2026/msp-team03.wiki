@@ -1,247 +1,320 @@
-# 📺 관제 화면 — 데이터 모델
+# 관제 화면 데이터 모델
 
-> 현재 factory-a 대시보드가 사용하는 InfluxDB 모델과 후속 Hub 관제 화면을 위한 데이터 모델을 정의한다.
-
----
-
-## 🗄️ 현재 모델 — factory-a InfluxDB
-
-Database: `safe_edge_db` / Retention: 1일
-
-### measurement 구조
-
-| measurement | field | 값 | 용도 |
-|---|---|---|---|
-| `environment_data` | `temperature` | float (celsius) | 환경 온도 |
-| `environment_data` | `humidity` | float (percent) | 환경 습도 |
-| `environment_data` | `pressure` | float (hPa) | 환경 기압 |
-| `ai_detection` | `fire_detected` | 0 또는 1 | 화재 감지 |
-| `ai_detection` | `fallen_detected` | 0 또는 1 | 넘어짐 감지 |
-| `ai_detection` | `bending_detected` | 0 또는 1 | 굽힘 감지 |
-| `acoustic_detection` | `is_danger` | 0 또는 1 | 이상 소음 감지 |
-
-### Grafana query 패턴
-
-환경 센서 (Time series):
-
-```sql
-SELECT mean("temperature")
-FROM "environment_data"
-WHERE $timeFilter
-GROUP BY time($__interval)
-fill(null)
-```
-
-AI/소리 최근 N개 상태 (Stat):
-
-```sql
-SELECT "fire_detected"
-FROM "ai_detection"
-WHERE $timeFilter
-ORDER BY time DESC
-LIMIT 10
-```
-
-최근 10개 평균 → 0.0~0.2 안전 / 0.3~0.7 주의 / 0.8~1.0 위험으로 매핑한다.
-
-Prometheus는 Node Exporter Full Dashboard(ID `1860`)를 그대로 사용한다.
+> Dashboard 데이터 모델을 storage model, API model, UI model로 나누어 정리한다. 현재 구현 기준은 DynamoDB `AEGIS-DynamoDB-FactoryStatus`, S3 `aegis-bucket-data`, RDS PostgreSQL metadata, Redis Pub/Sub이다.
 
 ---
 
-## 📝 2026-05-13 멘토링 반영
+## 모델 계층
 
-### 기존 초안
+| 계층 | 목적 | Source |
+| --- | --- | --- |
+| Storage model | 수집/처리/조회 저장소의 물리 key와 보존 단위 | DynamoDB, S3, RDS |
+| API model | FastAPI endpoint가 반환하는 JSON/Markdown shape | `merge/apps/dashboard-backend/routers`, `services` |
+| UI model | Dashboard 화면이 카드, 차트, timeline, report로 소비하는 형태 | Dashboard Web |
 
-기존 데이터 모델 초안은 factory-a의 InfluxDB 모델과 후속 Hub latest status store 후보를 함께 정리했다.
-
-### 변경 이유
-
-멘토링에서는 Dashboard의 준실시간성 기준과 latest status 저장소의 역할을 명확히 해야 한다는 피드백이 있었다. 또한 일일 운영 리포트를 MVP 최소 범위로 포함하는 방향이 추가됐다.
-
-### 보강 방향
-
-S3 raw는 Dashboard 카드 조회용이 아니라 원본 보존과 리포트 입력으로 둔다. Dashboard API는 latest status store를 read-only로 조회하고, DailyReport 모델을 별도로 두어 리포트 초안과 모델/설정 업데이트 후보를 표현한다.
+Dashboard는 준실시간 관제 화면이다. 상태를 빠르게 보여주지만 실시간 제어 명령 모델을 포함하지 않는다.
 
 ---
 
-## 🏗️ Hub latest status store — DynamoDB
+## Storage Model
 
-M4 구현에서 latest status store는 **DynamoDB**로 확정됐다. IoT Core 수신 후 Lambda `data-processor`가 LATEST 항목을 갱신한다.
+### DynamoDB FactoryStatus
 
-준실시간 Dashboard 카드에는 S3 raw를 직접 사용하지 않는다. Lambda가 DynamoDB LATEST 항목을 갱신하고, S3 raw는 원본 보존과 재처리, 일일 리포트 입력으로 사용한다.
+공식 hot store는 `AEGIS-DynamoDB-FactoryStatus`다.
 
-### DynamoDB 테이블 스키마
+| Item | Key | 용도 |
+| --- | --- | --- |
+| Factory latest | `pk=FACTORY#{factory_id}`, `sk=LATEST` | 공장별 최신 상태 |
+| Factory raw history | `pk=FACTORY#{factory_id}`, `sk=HISTORY#STATE#{iso_timestamp}` | 1시간 이하 chart/timeline |
+| Factory aggregate | `pk=FACTORY#{factory_id}`, `sk=GRAPH#5M#{bucket_start_iso}` | 6h/12h/24h chart |
+| Cloud latest | `pk=CLOUD#infra`, `sk=LATEST` | cloud/system 최신 상태 |
+| Cloud history fast | `pk=CLOUD#infra`, `sk=HISTORY#FAST#{timestamp}` | 빠른 system metric history |
+| Cloud history slow | `pk=CLOUD#infra`, `sk=HISTORY#SLOW#{timestamp}` | 느린 inventory/config history |
 
-```
-테이블명: aegis-factory-status (ap-south-1)
-pk: FACTORY#{factory_id}
-sk: LATEST (최신 상태) / HISTORY#STATE#{timestamp} (이력, TTL 48h)
-```
-
-LATEST 항목 주요 필드:
-
-```text
-factory_id          string   "factory-a"
-factory_state       map      normalize_factory_state() 결과 (센서·AI 값)
-infra_state         map      normalize_infra_state() 결과 (노드·워크로드 상태)
-risk                map      score, level, top_causes, calculated_at
-pipeline_status     map      status, latest_infra_state_age_seconds
-last_factory_state_at  timestamp
-last_infra_state_at    timestamp
-updated_at          timestamp
-schema_version      string
-```
-
-### risk 필드 구조
+#### Factory LATEST 주요 필드
 
 ```text
-score               float    0~100 (높을수록 안전)
-level               string   "safe" | "warning" | "danger"
-top_causes          list     [{field, value, contribution}, ...]
-calculated_at       timestamp
-calculation_version string   "risk-v0.2.0"
+factory_id              string
+environment_type        string
+factory_state           map
+infra_state             map
+risk                    map
+pipeline_status         map
+dashboard               map
+updated_at              timestamp
+schema_version          string
 ```
 
-판정 기준: safe ≥ 85, warning 50~84, danger < 50
-
-### pipeline_status 필드 구조
+`risk`:
 
 ```text
-status                       string   "normal" | "warning" | "critical"
-latest_infra_state_age_seconds  int   마지막 infra_state 수신 후 경과 초
+score                   number
+level                   "safe" | "warning" | "danger"
+top_causes              list
+calculated_at           timestamp
+calculation_version     string
 ```
 
-판정 기준: normal < 40s, warning 40~60s, critical > 60s
-
-### FactorySummary
-
-공장 전체 위험 상태 요약. DynamoDB LATEST 항목의 `risk`·`pipeline_status`·`updated_at` 필드에서 조합한다.
+`pipeline_status`:
 
 ```text
-factory_id          string   "factory-a"
-display_name        string   "Factory A"
-risk_score          float    0~100 (DynamoDB risk.score)
-status              string   "safe" | "warning" | "danger" (DynamoDB risk.level)
-top_causes          list     주요 원인 필드 목록 (DynamoDB risk.top_causes)
-pipeline_status     string   "normal" | "warning" | "critical"
-updated_at          timestamp
+status                  "normal" | "warning" | "critical"
+latest_infra_state_age_seconds number
 ```
 
-### SensorObservation
+`factory_state`와 `infra_state`는 수집 source별 nested shape를 유지할 수 있다. Backend는 화면용으로 필요한 값을 추출하되 storage item 전체를 단일 공장 latest API에서 반환한다.
 
-필드별 최신 센서 값과 상태.
+#### HISTORY#STATE
+
+`HISTORY#STATE#` item은 raw snapshot history다. `GET /factories/{factory_id}/history`에서 `window<=1h`일 때 사용한다. Backend는 최신순으로 제한 조회한 뒤 응답은 시간 오름차순으로 정렬한다.
+
+#### GRAPH#5M
+
+`GRAPH#5M#` item은 5분 집계 bucket이다. 긴 window chart에서 raw history 대신 사용한다.
+
+주요 aggregate field:
 
 ```text
-factory_id          string
-field_name          string   "temperature" | "humidity" | ...
-value               float
-unit                string   "celsius" | "percent" | ...
-normalized_score    float    이 필드의 위험도 기여값
-status              string   "safe" | "warning" | "danger"
-source_timestamp    timestamp
+sensor.temperature_celsius.{mean,min,max}
+sensor.humidity_percent.{mean,min,max}
+sensor.pressure_hpa.{mean,min,max}
+risk.score.{mean,min,max,count}
+ai_detection.by_type.fire_score.{mean,max}
+ai_detection.by_type.fall_score.{mean,max}
+ai_detection.by_type.bend_score.{mean,max}
+infra.cpu_usage_percent.mean
+infra.memory_usage_percent.mean
+infra.disk_usage_percent.last
+infra.nodes[]
+quality.source_count
 ```
 
-### DeviceStatus
+12h window는 5분 bucket 2개를 10분으로, 24h window는 4개를 20분으로 Backend에서 재집계할 수 있다.
 
-카메라·마이크·센서 장치별 연결 상태.
+### S3
+
+Dashboard Backend는 S3를 read-only로 사용한다.
 
 ```text
-factory_id          string
-device_type         string   "camera" | "mic" | "bme280"
-is_connected        bool
-last_seen_at        timestamp
+processed/{factory_id}/{dataset}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{message_id}.json
+reports/daily/yyyy=YYYY/mm=MM/dd=DD/{factory_id}/report.md
 ```
 
-### PipelineStatus
+현재 report API는 `reports/daily/` prefix를 list/get한다. S3 raw 원본은 Dashboard 카드의 직접 조회 모델이 아니다.
 
-데이터 수집 파이프라인 정상 여부.
+### RDS PostgreSQL Metadata
+
+RDS는 관제 데이터가 아니라 Dashboard metadata/RBAC 저장소다.
+
+| Table | 용도 |
+| --- | --- |
+| `factory` | 공장 metadata, active 여부 |
+| `app_user` | Cognito `sub`와 Dashboard 사용자 연결 |
+| `user_factory_access` | 사용자별 공장 접근 권한 |
+| `audit_log` | 사용자 관리 작업 audit |
+
+세부 role 정책과 화면 UX는 RBAC 문서에서 다룬다. 이 문서에서는 API 인가가 RDS metadata를 기준으로 한다는 점만 정의한다.
+
+### Redis
+
+Redis는 저장 모델이 아니라 갱신 신호 모델이다.
 
 ```text
-factory_id          string
-heartbeat_miss      bool
-s3_ingest_delay_s   int      S3 적재 지연 (초)
-iot_connected       bool
-last_received_at    timestamp
-freshness_ok        bool
+channel = factory:update:{factory_id}
+payload = DynamoDB LATEST item JSON
 ```
 
-### RiskState
-
-Risk Score Engine이 계산한 공장별 최신 위험 상태.
-
-```text
-factory_id          string
-risk_score          float
-status              string   "safe" | "warning" | "danger"
-field_scores        map      필드별 가중치 적용 점수
-score_delta_10m     float
-calculated_at       timestamp
-```
-
-### RecentLog
-
-상태 변화 이력.
-
-```text
-factory_id          string
-event_type          string   "status_change" | "heartbeat_miss" | "deploy" | ...
-message             string
-occurred_at         timestamp
-```
-
-### DailyReport
-
-하루 1회 생성하는 운영 리포트 초안이다. MVP에서는 자동 조치가 아니라 운영자가 검토할 요약과 후보 제안을 만드는 범위로 제한한다.
-
-```text
-report_id           string
-report_date         date
-factory_ids         list
-summary             string
-risk_highlights     list
-ai_review_notes     list     Edge AI 실패/불확실 사례 후보
-image_refs          list     S3 image/object reference
-recommended_actions list     모델/설정 업데이트 후보
-created_at          timestamp
-```
+Redis payload는 내구 저장소가 아니므로 화면은 필요 시 REST로 DynamoDB latest/history를 다시 읽는다.
 
 ---
 
-## 🔌 후속 Dashboard API 후보 엔드포인트
+## API Model
 
-Dashboard API는 Spoke K3s, ArgoCD, Control / Management VPC 내부 서비스를 직접 호출하지 않는다. latest status store와 S3 processed/latest prefix를 read-only로 조회한다.
+### Factory Summary
 
-| 엔드포인트 | 용도 |
-|---|---|
-| `GET /api/factories/summary` | 전체 공장 위험 카드 데이터 |
-| `GET /api/factories/{factory_id}/sensors` | 공장별 센서 현황 |
-| `GET /api/systems/abnormal` | 이상 시스템 목록 |
-| `GET /api/logs/recent` | 최근 이벤트 로그 |
-| `GET /api/pipeline/status` | 파이프라인 상태 |
-| `GET /api/reports/daily` | 일일 운영 리포트 목록 |
-| `GET /api/reports/daily/{report_id}` | 일일 운영 리포트 상세 |
+Endpoint:
 
-접근 경로:
-
+```text
+GET /factories
 ```
-Route53 → ALB → WAF/Auth → Dashboard API → latest status store / S3 processed
+
+Backend는 각 `LATEST` item에서 UI 목록에 필요한 값을 추출한다.
+
+```text
+factory_id
+environment_type
+risk_level
+risk_score
+top_causes
+updated_at
+pipeline_status
+display_status
+last_factory_state_at
+last_infra_state_at
+node_ready
+node_total
+workload_ready
+workload_total
 ```
+
+응답은 principal의 공장 접근 권한으로 필터링된다. 전체 목록에는 10초 in-process cache가 적용된다.
+
+### Factory Latest
+
+Endpoint:
+
+```text
+GET /factories/{factory_id}
+```
+
+공장 접근 권한을 확인한 뒤 DynamoDB `LATEST` item을 반환한다. item이 없으면 404다.
+
+### Factory History
+
+Endpoint:
+
+```text
+GET /factories/{factory_id}/history?window=1h&limit=...&since=...
+```
+
+공통 응답 필드는 차트 소비를 위해 flat하게 추출된다.
+
+```text
+timestamp
+risk_score
+risk_score_avg
+risk_score_min
+risk_score_max
+temperature_celsius_avg/min/max
+humidity_percent_avg/min/max
+pressure_hpa_avg/min/max
+fire_score
+fall_score
+bend_score
+fire_score_max
+fall_score_max
+bend_score_max
+ai_max_score
+cpu_usage_percent_mean
+memory_usage_percent_mean
+disk_usage_percent_last
+nodes_mean
+quality
+```
+
+`window<=1h`는 `HISTORY#STATE#` raw snapshot을 사용한다. `window>1h`는 `GRAPH#5M#` aggregate를 사용한다. `since`가 있으면 `timestamp > since`인 신규분만 반환한다.
+
+### Cloud Infra
+
+Endpoints:
+
+```text
+GET /cloud-infra
+GET /cloud-infra/history?window=1h&track=fast&limit=500
+```
+
+Cloud infra API는 AWS live API를 호출하지 않는다. collector가 DynamoDB에 쓴 `CLOUD#infra` read model을 읽는다. 접근은 system view 권한으로 제한된다.
+
+### Reports
+
+Endpoints:
+
+```text
+GET /reports
+GET /reports/{report_date}/{factory_id}
+```
+
+`GET /reports` 응답:
+
+```text
+report_date
+factory_id
+s3_key
+last_modified
+size_bytes
+```
+
+`GET /reports/{report_date}/{factory_id}`는 `text/markdown` 본문을 반환한다. `factory_id=cloud-infra` report는 system view 권한으로 보호된다.
+
+### Auth/RBAC
+
+Endpoints:
+
+```text
+GET /auth/me
+GET /admin/users
+POST /admin/users
+PATCH /admin/users/{user_id}
+DELETE /admin/users/{user_id}
+```
+
+`/auth/me`는 현재 principal의 user id, email, display name, global role, 사용자 관리 가능 여부, system view 가능 여부, 허용 factory 목록을 반환한다.
+
+사용자 관리 API는 Cognito와 RDS metadata를 함께 사용한다. 세부 role 정의는 RBAC 문서로 연결한다.
 
 ---
 
-## ⏱️ 목표 반영 지연
+## UI Model
 
-| 상황 | 목표 |
-|---|---|
-| IoT Core 수신 후 latest store 반영 | 1 ~ 5초 목표 |
-| 일반 상태 변화 | 10 ~ 35초 이내 반영 |
-| 장애 판정 | 40 ~ 60초 이내 반영 |
+### Fleet 카드
 
-이 목표는 준실시간 관제 기준이며, 실제 판정값은 factory별 전송 주기, payload 크기, 초당 이벤트 수를 측정해 보정한다.
+`GET /factories`의 summary를 사용한다.
+
+| UI 값 | API field |
+| --- | --- |
+| 공장명/ID | `factory_id` |
+| 위험 점수 | `risk_score` |
+| 위험 단계 | `risk_level` 또는 `display_status` |
+| 원인 | `top_causes` |
+| 데이터 freshness | `updated_at`, `last_factory_state_at`, `last_infra_state_at` |
+| 파이프라인 상태 | `pipeline_status` |
+
+### Factory 상세
+
+`GET /factories/{factory_id}`와 history endpoint를 함께 사용한다.
+
+| UI 영역 | 데이터 |
+| --- | --- |
+| Latest 상태 | `LATEST` item의 `risk`, `factory_state`, `infra_state`, `pipeline_status` |
+| 환경 센서 chart | history `temperature/humidity/pressure` avg/min/max |
+| AI 탐지 chart | history `fire/fall/bend` mean/max |
+| Infra chart | history CPU/memory/disk/node mean |
+| Timeline | raw history의 risk 변화와 `top_causes` |
+
+### Cloud/System 화면
+
+`GET /cloud-infra`와 `/cloud-infra/history`를 사용한다. CloudWatch/EKS/Kubernetes API를 화면 요청 시점에 직접 호출하지 않는다.
+
+### Reports 화면
+
+S3 Markdown report 목록과 본문을 표시한다. report 객체가 아직 생성되지 않았으면 목록은 비거나 상세는 404가 될 수 있다.
 
 ---
 
-> **관련 문서**
-> - [📺 관제 화면 — 화면 구성 계획](dashboard-screen-design)
-> - [⚙️ Risk Score Engine](component-risk-score-engine)
-> - [💾 데이터 생명주기](architecture-data-lifecycle)
+## Staleness와 반영 지연
+
+준실시간 Dashboard는 수 초~수십 초 단위 반영 지연을 허용한다.
+
+| 기준 | 의미 |
+| --- | --- |
+| `updated_at` | latest item이 갱신된 시각 |
+| `factory_state.source_timestamp` | factory telemetry 기준 시각 |
+| `infra_state.source_timestamp` | infra collector 기준 시각 |
+| `pipeline_status.status` | 수집/처리 지연 상태 |
+
+화면은 위험 단계뿐 아니라 stale 가능성을 함께 보여줘야 한다. stale한 데이터는 현재 상태의 단정이 아니라 마지막으로 관측된 상태다.
+
+---
+
+## Superseded 모델
+
+초기 문서의 서버리스 Dashboard API와 `GET /api/factories/summary` 같은 `/api/*` 후보 경로는 현재 구현 기준으로 superseded다. 현재 Backend endpoint는 root prefix 없는 FastAPI 경로(`/factories`, `/cloud-infra`, `/reports`, `/auth/me`, `/admin/users`, `/ws/...`)다.
+
+factory-a 로컬 Grafana/InfluxDB 모델은 edge 현장 대시보드의 과거/로컬 모델로 남지만, Data/Dashboard VPC Backend의 source model은 DynamoDB/S3/RDS/Redis다.
+
+---
+
+> 관련 문서
+> - [Dashboard VPC 설계](architecture-dashboard-vpc)
+> - [Dashboard Backend 컴포넌트](component-dashboard-backend)
+> - [Dashboard 실시간 갱신 구조](architecture-realtime-update)

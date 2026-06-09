@@ -1,82 +1,66 @@
-# 🏛️ ADR — DynamoDB: data-pipeline → foundation 영구 리소스
+# ADR - FactoryStatus DynamoDB를 foundation 영구 리소스로 이관
 
-> 결정일: 2026-05-21
-> 상태: accepted
-> 관련 범위: M4, infra/foundation, infra/data-pipeline
+| 메타데이터 | 값 |
+| --- | --- |
+| 상태 | accepted |
+| 결정일 | 2026-05-21 |
+| 현재 유효 여부 | 유효 |
+| Superseded 관계 | data-pipeline 소유 table 계획을 대체. Dashboard의 별도 factory-status table 계획도 기존 공식 table 참조 결정으로 대체됨 |
+| 구현 근거 | `merge/infra/foundation/dynamodb.tf`, data-pipeline/data-dashboard의 DynamoDB data source |
+| 검증 근거 | Foundation output, DataProcessor/collector/alert/Dashboard의 동일 table 참조와 운영 read/write |
 
----
-
-## 결정 요약
-
-`AEGIS-DynamoDB-FactoryStatus` 테이블을 `infra/data-pipeline` Terraform에서 **`infra/foundation` 영구 리소스로 이관**한다.
-
-```
-변경 전: infra/data-pipeline/dynamodb.tf → resource "aws_dynamodb_table"
-변경 후: infra/foundation/dynamodb.tf    → resource "aws_dynamodb_table"
-         infra/data-pipeline/dynamodb.tf → data "aws_dynamodb_table" (조회만)
-```
+> Wiki ADR 파일명은 유지한다. 통합 저장소에는 서로 다른 `0021`, `0022` 파일이 있으므로 번호만으로 식별하지 않고 `merge/docs/merge/adr-conflicts.md`와 파일명을 함께 본다.
 
 ---
 
-## 배경
+## 결정
 
-초기에는 DynamoDB 테이블을 IoT Rule, Lambda와 함께 `infra/data-pipeline`에서 관리했다. `destroy-data-pipe.sh`를 실행하면 Lambda·IoT Rule과 함께 테이블도 삭제됐다.
-
----
-
-## 결정 이유
-
-| 이유 | 설명 |
-|---|---|
-| **상태 저장소** | DynamoDB는 IoT Rule·Lambda와 달리 LATEST/HISTORY 누적 데이터를 보관한다. data-pipeline destroy 시 48시간 이내 HISTORY 항목이 전부 삭제되면 디버깅 맥락을 잃는다 |
-| **DynamoDB Streams 대비** | 향후 Streams 기반 Lambda Notifier를 추가할 때 테이블 ARN이 안정적으로 유지되어야 Streams event source mapping 설정이 단순해진다 |
-| **비용** | DynamoDB PAY_PER_REQUEST 기준 대기 비용이 사실상 $0이므로 foundation에 유지해도 추가 비용 없음 |
-
----
-
-## 대안
-
-| 대안 | 보류 이유 |
-|---|---|
-| data-pipeline에 유지, destroy 시 백업 후 삭제 | 백업/복원 자동화 복잡도 증가. 백업 누락 위험 |
-| S3로 latest 상태 관리 | 준실시간 단건 조회에 DynamoDB보다 지연이 크고, 부분 갱신 원자성이 없음 |
-
----
-
-## ⚠️ Destroy 순서 제약
-
-`data "aws_dynamodb_table"`은 `terraform destroy` 계획 단계에서도 테이블이 실제로 존재해야 한다. 따라서 **반드시 아래 순서를 지켜야 한다.**
+`AEGIS-DynamoDB-FactoryStatus`의 resource owner는 `infra/foundation`이다.
 
 ```text
-destroy-data-pipe.sh   먼저 실행  (data-pipeline 제거)
-destroy-foundation.sh  나중 실행  (DynamoDB 포함 영구 리소스 제거)
+infra/foundation
+  resource "aws_dynamodb_table" "factory_status"
+
+infra/data-pipeline
+  data "aws_dynamodb_table" "factory_status"
+
+infra/data-dashboard
+  data "aws_dynamodb_table" "official_factory_status"
 ```
 
-역순으로 실행하면 `terraform destroy`가 data source lookup 실패로 중단된다.
+---
 
-### Build 순서
+## Resource owner와 data source 경계
+
+| Root | 책임 |
+| --- | --- |
+| `infra/foundation` | table schema, Streams, TTL, PITR와 table lifecycle 소유 |
+| `infra/data-pipeline` | 이름으로 조회하고 LATEST/HISTORY/GRAPH/CLOUD/ALERT read-write |
+| `infra/data-dashboard` | 같은 table을 이름으로 조회하고 Backend read 및 Streams notifier 연결 |
+| `infra/reporting` | DynamoDB hot store가 아니라 S3 processed를 보고서 입력으로 사용 |
+
+Data source는 리소스를 소유하거나 생성하지 않는다. 따라서 data-pipeline이나 data-dashboard destroy가 table 삭제를 유발하지 않는다.
+
+`aegis-daily-report`는 다른 table이며 Data/Dashboard permanent root 소유다. 현재 Dashboard report 본문 조회는 이 table이 아니라 S3 `reports/daily/`를 사용한다.
+
+---
+
+## 이유
+
+- LATEST/HISTORY/GRAPH/CLOUD/ALERT 상태는 처리 Lambda보다 긴 생명주기를 가진다.
+- Hub 또는 data-pipeline 재생성 중에도 Dashboard read model을 보존한다.
+- Streams ARN이 안정적으로 유지되어 notifier 연결을 재구성하기 쉽다.
+- PAY_PER_REQUEST의 유휴 비용보다 상태 삭제 위험이 크다.
+
+---
+
+## 순서 제약
+
+Terraform data source lookup 때문에 순서를 지킨다.
 
 ```text
-build-foundation.sh   먼저 실행  (DynamoDB 생성 포함)
-build-data-pipe.sh    나중 실행  (data source로 테이블 참조)
+build:   foundation -> data-pipeline -> data-dashboard
+destroy: data-dashboard/data-pipeline -> foundation
 ```
 
-`build-all.sh`는 foundation → hub → data-pipe 순서로 실행하므로 자동으로 준수된다.
-
----
-
-## 변경된 인프라 파일
-
-| 파일 | 변경 내용 |
-|---|---|
-| `infra/foundation/dynamodb.tf` | resource 추가 |
-| `infra/foundation/outputs.tf` | `dynamodb_table_name`, `dynamodb_table_arn` output 추가 |
-| `infra/data-pipeline/dynamodb.tf` | resource → data source 전환 |
-| `infra/data-pipeline/lambda.tf` | `data.aws_dynamodb_table.factory_status.*` 참조로 변경 |
-
----
-
-> **관련 문서**
-> - [Foundation / Hub 분리](adr-foundation-hub-split)
-> - [⚙️ Lambda Data Processor](component-data-processor)
-> - [💾 데이터 생명주기](architecture-data-lifecycle)
+Foundation을 먼저 삭제하면 남은 root의 plan/destroy가 table lookup 실패로 중단될 수 있다.

@@ -1,83 +1,165 @@
-# ⚙️ 컴포넌트 — Edge IoT Publisher
+# 컴포넌트 - Edge IoT Publisher
 
-> 로컬 outbox의 canonical JSON 파일을 scan해 AWS IoT Core로 MQTT publish하는 컴포넌트다.
-
----
-
-## 🎯 역할
-
-```
-/var/lib/aegis/outbox/{message_id}.json
-  → edge-iot-publisher   ← 이 컴포넌트
-  → MQTT over TLS (QoS 0)
-  → AWS IoT Core
-  → IoT Rule → S3 raw / Lambda data-processor
-```
-
-adapter 또는 dummy generator가 outbox에 파일을 쓰면 publisher가 pickup해 IoT Core로 보낸다. 이 분리 구조 덕분에 publisher는 adapter/generator 종류를 모르고, adapter/generator는 IoT Core 연결을 신경 쓰지 않는다.
+> `edge-iot-publisher`는 local outbox의 canonical JSON 파일을 AWS IoT Core로 publish하는 공통 컴포넌트다. 수집, 집계, dummy 생성, 이미지 업로드는 담당하지 않는다.
 
 ---
 
-## 🔐 AWS IoT Core 연결
-
-X.509 인증서 기반 TLS 연결을 사용한다. paho 같은 외부 MQTT 라이브러리 없이 순수 Python socket + ssl로 구현됐다.
+## 책임
 
 ```text
-K3s Secret: aws-iot-{factory_id}-cert
-  └── ca.pem       (Amazon Root CA)
-  └── cert.pem     (IoT Thing 인증서)
-  └── private.key  (개인키)
-  └── endpoint     (IoT Core ATS endpoint)
+/var/lib/aegis/outbox/{message_id}.json
+  -> validation
+  -> published_at / data_plane_instance_id 갱신
+  -> MQTT over TLS publish
+  -> AWS IoT Core
+  -> IoT Rule
+  -> S3 raw / Lambda data-processor
 ```
 
-연결 실패 시 exponential backoff(초기 1초, 최대 60초)로 재시도한다.
-
----
-
-## 📤 Publish 토픽
+publisher는 outbox 파일의 `factory_id`와 `source_type`으로 topic을 만든다.
 
 ```text
 aegis/{factory_id}/{source_type}
-
-예: aegis/factory-a/factory_state
-    aegis/factory-b/infra_state
 ```
 
-`published_at`과 `data_plane_instance_id`는 publisher가 실제 publish 시각에 envelope에 채워 보낸다.
+예:
+
+```text
+aegis/factory-a/factory_state
+aegis/factory-a/infra_state
+aegis/factory-a/image_snapshot
+aegis/factory-b/factory_state
+aegis/factory-b/infra_state
+aegis/factory-c/factory_state
+aegis/factory-c/infra_state
+```
 
 ---
 
-## 📂 Outbox 처리 규칙
+## 책임이 아닌 것
+
+| 하지 않는 일 | 담당 컴포넌트 |
+|---|---|
+| InfluxDB 집계 | `factory-a-log-adapter` |
+| K3s workload 상태 생성 | `factory-a-log-adapter`, dummy generator |
+| dummy profile 값 생성 | Factory B/C dummy generator |
+| snapshot 이미지 presigned upload | `snapshot-uploader` |
+| Risk Score 계산 | Lambda data-processor |
+| pipeline_status 최종 판단 | Lambda data-processor |
+
+이 경계 때문에 adapter/generator/uploader는 IoT 인증서를 몰라도 되고, publisher는 데이터 원본을 몰라도 된다.
+
+---
+
+## Validation
+
+publisher가 publish 전에 확인하는 필드:
+
+```text
+schema_version
+message_id
+factory_id
+node_id
+environment_type
+input_module_type
+source_type
+source_timestamp
+published_at
+data_plane_instance_id
+payload
+```
+
+허용 source type:
+
+```text
+factory_state
+infra_state
+image_snapshot
+```
+
+`payload`는 JSON object여야 한다. invalid JSON이나 필수 필드 누락은 publish하지 않고 `outbox/quarantine/`으로 이동한다.
+
+---
+
+## Publish 처리
 
 | 상황 | 처리 |
 |---|---|
 | publish 성공 | 원본 `.json` 파일 삭제 |
-| 일시적 네트워크 실패 | 파일 유지, backoff 후 재시도 |
-| IoT Core 인증 실패 | 파일 유지, 에러 로그 기록 |
-| JSON parse 실패 / 필수 필드 누락 | `outbox/quarantine/` 이동 |
+| MQTT/TLS/네트워크 실패 | 파일 유지, 다음 scan에서 재시도 |
+| JSON parse 실패 | quarantine 이동 |
+| schema validation 실패 | quarantine 이동 |
+| outbox 없음 | 빈 scan |
+
+publish 직전에는 아래 두 값을 현재 publisher 기준으로 덮어쓴다.
+
+| 필드 | 값 |
+|---|---|
+| `published_at` | 현재 UTC ISO 8601 |
+| `data_plane_instance_id` | `AEGIS_DATA_PLANE_INSTANCE_ID`, 기본 `edge-iot-publisher-{hostname}` |
+
+---
+
+## Outbox Scan 기준
+
+기본 경로:
 
 ```text
-/var/lib/aegis/outbox/           — publish 대기
-/var/lib/aegis/outbox/tmp/       — atomic write 임시
-/var/lib/aegis/outbox/quarantine/ — 스키마 오류 파일
+/var/lib/aegis/outbox
+```
+
+scan 대상:
+
+- outbox root의 일반 파일
+- suffix가 `.json`
+- 파일명이 `.`로 시작하지 않음
+
+무시 대상:
+
+- `tmp/`, `quarantine/` 같은 하위 디렉터리
+- `.snapshot-uploader-state.json`
+- `.json`이 아닌 파일
+
+---
+
+## AWS IoT Core 연결
+
+외부 MQTT 라이브러리 없이 Python `socket` + `ssl`로 MQTT 3.1.1 CONNECT/PUBLISH를 직접 만든다. 전송은 QoS 0 publish다.
+
+필수 환경변수:
+
+```text
+AEGIS_IOT_ENDPOINT
+AEGIS_IOT_CA_FILE
+AEGIS_IOT_CERT_FILE
+AEGIS_IOT_KEY_FILE
+```
+
+주요 선택 환경변수:
+
+```text
+AEGIS_IOT_PORT=8883
+AEGIS_IOT_CLIENT_ID=AEGIS-IoTThing-{factory_id}
+AEGIS_IOT_TIMEOUT_SECONDS=10
+AEGIS_PUBLISHER_BACKOFF_SECONDS=5
+AEGIS_PUBLISHER_MAX_BACKOFF_SECONDS=60
 ```
 
 ---
 
-## 🗂️ 배포
+## 배포
 
-factory-a/b/c 모두 공통 이미지를 사용하고, 환경변수로 factory를 구분한다.
+| Factory | outbox mount | IoT Secret |
+|---|---|---|
+| `factory-a` | Longhorn PVC `/var/lib/aegis/outbox` | `aws-iot-factory-a-cert` |
+| `factory-b` | worker hostPath `/var/lib/aegis/outbox` | `aws-iot-factory-b-cert` |
+| `factory-c` | worker hostPath `/var/lib/aegis/outbox` | `aws-iot-factory-c-cert` |
 
-```text
-모든 Spoke K3s (ai-apps namespace)
-  → ArgoCD ApplicationSet (Hub ArgoCD)
-  → aegis-spoke Helm chart (edgeIotPublisher.enabled: true)
-  → outbox: factory-a는 Longhorn PVC, factory-b/c는 hostPath
-```
+Factory B/C에서는 publisher Pod가 dummy generator와 같은 worker node에 떠야 한다. hostPath는 node-local storage이기 때문이다.
 
 ---
 
-> **관련 문서**
-> - [⚙️ Factory-A Log Adapter](component-factory-a-log-adapter)
-> - [⚙️ Dummy Sensor](component-dummy-sensor)
-> - [📡 IoT 데이터 계약](architecture-iot-data-contract)
+> 관련 문서
+> - [Factory-A Log Adapter](component-factory-a-log-adapter)
+> - [Dummy Sensor](component-dummy-sensor)
+> - [IoT 데이터 계약](architecture-iot-data-contract)

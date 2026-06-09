@@ -1,160 +1,92 @@
-# 🚀 로드맵
+# 로드맵
 
-> Aegis-Pi의 M0~M7 구현 흐름과 현재 상태를 정리한다.
+기준일: 2026-06-09
+기준 저장소: `merge/`
 
----
+이 문서는 Aegis-Pi의 제품·기술 진행 계획을 정리한다. Wiki 개편 작업 계획은
+[PLAN.md](PLAN.md)에서 관리한다.
 
-## 전체 단계
+## 현재 요약
 
-| 단계 | 목표 | 상태 |
-|---|---|---|
-| M0 | `factory-a` Safe-Edge 기준선 구축 | ✅ 완료. 일부 보류 항목 존재 |
-| M1 | AWS EKS Hub 기준선 구성 | ✅ Issue 0~10, 12 완료 |
-| M2 | Tailscale Mesh VPN + Hub-Spoke 연결 | ✅ 완료 |
-| M3 | GitHub Actions / ECR / ArgoCD 배포 파이프라인 | ✅ 완료 — GitHub Actions matrix build, ECR push, Spoke 등록 자동화 완료 |
-| M4 | Edge Agent + IoT Core + DynamoDB/S3 데이터 플레인 | 🔄 S3 raw 적재 검증 완료. Lambda 배포 및 DynamoDB LATEST 검증 대기 |
-| M5 | factory-b/c VM Spoke 확장 | ✅ 완료 — factory-b/c S3 prefix 분리 적재 검증 완료 (2026-05-20) |
-| M6 | Risk Twin + Data / Dashboard VPC 관제 화면 + 일일 운영 리포트 | ⏳ 대기 |
-| M7 | 3 factory 통합 검증 | ⏳ 대기 |
+`merge/` 통합은 Phase 8까지 완료됐다. Data Pipeline, Graph, Reporting, Dashboard,
+Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 테스트도 통과했다.
+남은 핵심은 통합본 의존성 설치 후 Dashboard 검증, Terraform provider validate 재실행,
+그리고 실제 AWS/K3s smoke test다.
 
----
+## 완료된 범위
 
-## M0 — factory-a 기준선
+| 영역 | 완료 내용 |
+| --- | --- |
+| Factory A Safe-Edge | Raspberry Pi K3s, Longhorn, InfluxDB/Grafana, AI workload, failover/failback 기준선 |
+| Factory B/C 테스트베드 | VM K3s, host dummy generator, hostPath outbox, common publisher |
+| Hub | EKS Hub, ArgoCD, Tailscale, AWS Load Balancer Controller, Admin UI |
+| Delivery | GitHub Actions/ECR, Helm chart, Hub ArgoCD ApplicationSet |
+| IoT/Data Pipeline | IoT Rule, S3 raw, Lambda DataProcessor, DynamoDB LATEST/HISTORY#STATE, S3 processed |
+| Freshness/Graph | DataProcessorRefresh1m, pipeline status, GraphAggregator5m, `GRAPH#5M`, `processed_agg` |
+| Cloud Infra | Fast/Slow collectors, `CLOUD#infra`, Cloud Infra Dashboard read path |
+| Reporting | Step Functions, daily report Lambdas, Bedrock client, S3 reports, Dashboard report 조회 |
+| Dashboard | CloudFront/S3 SPA, Cognito, ALB/ECS FastAPI, RDS metadata, Redis/WebSocket |
+| RBAC | RDS app user/factory/access/audit model, admin users flow, `can_view_system` |
+| Alerting | RiskAlertDispatcher, Slack routing, warning confirmation, cooldown/dedupe |
+| Snapshot | SnapshotPresigner, snapshot-uploader, S3 image upload, MQTT metadata |
+| 운영 스크립트 | guarded build/destroy, Hub-only rebuild, protected resource policy |
 
-완료된 핵심 범위:
+## 배포 검증 범위
 
-- Raspberry Pi 3-node K3s
-- Longhorn PVC 복제
-- ArgoCD + GitOps 배포
-- InfluxDB + Grafana + Prometheus
-- BME280 / Vision AI / Audio 워크로드
-- worker2 장애 Failover/Failback 검증
+| 범위 | 상태 |
+| --- | --- |
+| 기존 Factory A Safe-Edge failover/failback | 배포 검증 완료 이력 있음 |
+| Hub build/destroy와 Admin UI | `MERGE_TODO.md` Phase 7에서 실행·복구 기록 있음 |
+| Data pipeline 원본 흐름 | 원본 기준 IoT -> S3/DynamoDB 검증 이력 있음 |
+| Reporting | 원본 기준 Bedrock/S3 산출물 검증 이력 있음 |
+| Dashboard VPC | 원본 기준 Backend/Web/Cloud Infra/RBAC/report 조회 운영 배포 이력 있음 |
+| `merge/` 통합본 전체 smoke | 아직 미실행 |
 
-보류:
+운영 배포 이력과 `merge/` 통합본 검증은 구분한다. 통합본은 동일 기능을 담고 있지만,
+현재 환경에서 일부 의존성과 실환경 smoke test가 아직 남아 있다.
 
-- Host PC NFS Cold Storage
-- Hot/Cold tiering 전체 자동화
+## 통합본 검증 잔여 사항
 
----
+| 우선순위 | 항목 | 이유 |
+| --- | --- | --- |
+| 1 | Dashboard backend 의존성 설치 후 `python -m pytest -q apps/dashboard-backend` | 현재 환경에서 `boto3` 미설치로 미완료 |
+| 2 | Dashboard web `npm ci`, lint/test/build | `node_modules/` 미설치로 미완료 |
+| 3 | Terraform validate 재실행 | provider plugin schema/handshake 로컬 문제 재확인 필요 |
+| 4 | Terraform state ownership 확인 | apply/import/destroy 전 필수 안전 조건 |
+| 5 | AWS/K3s smoke test | 실제 Dashboard/API/IoT/report/snapshot 동작 확인 |
+| 6 | Hub rebuild 이후 SlowCollector access binding 확인 | Hub-only rebuild 운영 안정성 검증 |
+| 7 | `tfplan.eks-access` 같은 임시 산출물 커밋 방지 | 운영 스크립트 실행 후 청소 필요 |
 
-## M1 — Hub 클라우드
+## 후속 고도화
 
-완료된 핵심 범위:
+| 범주 | 작업 |
+| --- | --- |
+| 보안 | SnapshotPresigner token auth 강화, WAF 도입 검토, secret 주입/회전 절차 정리 |
+| 비용 | report token/object count 관측, NAT/ALB/RDS/Redis 비용 기준 재측정 |
+| HA | RDS Multi-AZ, Redis HA, Dashboard ECS scaling 정책 운영 검증 |
+| Runtime config | Risk 계산을 runtime config와 연결, 공장별 threshold/weight 관리 |
+| 데이터 확장 | Timestream, Kinesis, OpenSearch는 측정 임계값 도달 시 ADR로 도입 |
+| 운영성 | 통합 smoke test 자동화, build/destroy dry-run artefact cleanup |
+| 보고서 품질 | Bedrock model id/region override 기준, report validation과 backfill 관측 |
+| 권한 | factory_admin/super_admin 운영 절차, audit log 검토 흐름 |
 
-- AWS MFA/Terraform 접근
-- EKS Hub/VPC 기준선
-- Hub namespace
-- ArgoCD bootstrap
-- S3/AMP/IoT Rule foundation
-- factory-a IoT Thing/certificate/secret
-- Prometheus Agent → AMP
-- Grafana AMP datasource
-- AWS Load Balancer Controller
-- Admin UI HTTPS Ingress
+## 단계별 관점
 
-백로그:
+| 단계 | 현재 판단 |
+| --- | --- |
+| M0 Factory A 기준선 | 완료 |
+| M1 Hub 기준선 | 완료, 비용 최적화 후 AMP/Prometheus Agent는 retired |
+| M2 Hub-Spoke 연결 | 완료 |
+| M3 Delivery pipeline | 완료, 운영 검증과 workflow assumption 리뷰는 지속 |
+| M4 Data plane | 구현 완료, 원본 배포 검증 이력 있음, 통합본 smoke test만 남음 |
+| M5 Factory B/C testbed | 완료, dummy data는 테스트 데이터로 해석 |
+| M6 Risk Twin/Dashboard/Report | 구현 통합 완료, Dashboard 의존성 검증과 실환경 smoke test만 남음 |
+| M7 통합 검증 | Phase 8 로컬 검증 완료, 실환경 통합 smoke test만 남음 |
 
-- Admin UI 운영 보안 강화
+## 관련 문서
 
----
-
-## M2 — Hub-Spoke 연결
-
-완료된 핵심 범위:
-
-- `factory-a-master` Tailnet 참여
-- EKS Hub Tailscale Operator 구성
-- ArgoCD → factory-a K3s API 접근
-- `factory-a` cluster 등록
-- smoke Application Sync/Healthy 검증
-
----
-
-## M3~M7 개발 방향
-
-| 단계 | 완료 기준 |
-|---|---|
-| M3 | push → build → ECR → values update → ArgoCD sync → factory-a rollout 검증. 리포트 기반 모델/설정 업데이트 후보를 승인 후 GitOps로 배포하는 흐름의 기반 마련 |
-| M4 | Edge Agent real mode가 factory-a 데이터를 IoT Core, latest status store, S3 raw로 송신하고 정규화 경로가 동작 |
-| M5 | factory-b/c가 dummy mode로 Hub에 연결되고 ApplicationSet 대상에 포함. 수신 성공률/지연시간/topic-prefix 분리 검증 |
-| M6 | Risk Score와 Dashboard Web/API가 공장별 안전/주의/위험 상태를 표시하고 일일 운영 리포트 초안을 생성 |
-| M7 | 운영형/테스트베드/Failover/배포 롤백/문서 기준 통합 검증 완료 |
-
----
-
-## 📝 2026-05-13 멘토링 반영
-
-### 기존 초안
-
-기존 로드맵은 M3 배포 파이프라인, M4 데이터 플레인, M5 VM Spoke, M6 Risk Twin/Dashboard, M7 통합 검증을 순서대로 나열했다.
-
-### 변경 이유
-
-멘토링 이후 각 단계가 따로 존재하는 것이 아니라, 데이터 수집 -> Risk 계산 -> 일일 운영 리포트 -> 모델/설정 업데이트 후보 -> GitOps 배포라는 피드백 루프로 연결되어야 한다는 방향이 생겼다.
-
-### 보강 방향
-
-M3는 단순 배포 자동화가 아니라 승인된 모델/설정 변경을 각 factory에 배포하는 기반으로 설명한다. M4는 latest status/S3 raw 이중 경로, M5는 수신 성공률/지연시간 검증, M6는 일일 운영 리포트 초안, M7은 전체 루프 검증을 포함한다.
-
----
-
-## 현재 개발 초점
-
-M3/M4/M5 코드·인프라가 완료되어 end-to-end 검증 단계에 진입해 있다.
-
-```text
-apps/data-processor/         — Lambda 처리 로직 완성
-apps/factory-a-log-adapter/  — InfluxDB/K8s API → outbox 변환 완성
-apps/edge-iot-publisher/     — outbox → IoT Core MQTT 송신 완성
-apps/dummy-sensor/           — factory-b/c VM 더미 생성기 완성
-infra/data-pipeline/         — IoT Rule × 3, Lambda, DynamoDB 완성
-charts/aegis-spoke/          — Helm chart v0.1.0 완성
-```
-
-다음 실작업은 IoT Core → Lambda → DynamoDB/S3 end-to-end 검증 후 Hub ArgoCD ApplicationSet으로 factory-b/c Spoke를 편입하는 것이다.
-
-M3의 CI/CD는 단순 배포 자동화가 아니라, M6 일일 운영 리포트가 제안하는 모델/설정 업데이트 후보를 운영자 승인 후 각 factory에 일관되게 반영하기 위한 기반이다.
-
----
-
-## ArgoCD 운영 모델 전환 (M3 병행)
-
-M3 배포 파이프라인과 함께 ArgoCD 운영 모델을 Hub 중심으로 전환한다.
-
-| | 현재 | 목표 |
-|---|---|---|
-| factory-a | local ArgoCD → monitoring, ai-apps | Hub ArgoCD → ApplicationSet |
-| factory-b/c | 해당 없음 (미구성) | Hub ArgoCD → ApplicationSet |
-| 신규 workload | Hub ArgoCD | Hub ArgoCD |
-
-**전환 방식**: factory-a local ArgoCD는 즉시 제거하지 않는다. edge-agent 같은 신규 workload를 Hub ArgoCD로 먼저 관리한 뒤, 이관 검증을 거쳐 기존 Safe-Edge baseline까지 단계적으로 Hub 중심으로 옮긴다.
-
-**안전 조건**: 이관 중 Longhorn PVC, InfluxDB PVC, MetalLB IP, Kubernetes Secret은 재생성되지 않도록 보호한다. factory-a는 초기 manual sync, prune 비활성으로 시작한다.
-
-**트레이드오프**: Hub/Tailscale 장애 중에는 신규 배포·롤백이 중단된다. 단, K3s runtime·Longhorn·기존 Pod는 계속 동작하며, factory-a는 안정화 후 자주 CD하지 않는 대상이므로 MVP에서는 수용 가능하다고 판단한다.
-
----
-
-## 운영 피드백 루프
-
-M4~M6에서 수집한 데이터는 Dashboard 표시로 끝나지 않고, Edge AI와 설정 개선 후보를 찾는 피드백 루프로 이어진다.
-
-```text
-Edge Agent / Dummy Sensor
-  -> IoT Core / latest status / S3 raw
-  -> Risk Score
-  -> 일일 운영 리포트
-  -> 모델/설정 업데이트 후보
-  -> 운영자 승인
-  -> GitHub Actions / ECR / ArgoCD
-  -> factory-a/b/c rollout
-```
-
-MVP에서는 자동 재학습이나 자동 교체를 하지 않는다. 리포트는 후보를 제안하고, 실제 변경은 운영자 승인 후 GitOps 변경으로 남긴다.
-
----
-
-> **관련 문서**
-> - [프로젝트 개요](project-overview)
-> - [제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [기술 스택](tech-stack)
+* [프로젝트 개요](project-overview.md)
+* [현재 상태](project-current-status.md)
+* [통합 Build/Destroy](operations-integrated-build-destroy.md)
+* [Data Dashboard 운영](operations-data-dashboard.md)
+* [Data Pipeline 운영](operations-data-pipeline.md)

@@ -1,143 +1,179 @@
-# 📺 관제 화면 — 화면 구성 계획
+# Dashboard 화면 설계
 
-> 현재 factory-a Grafana 화면과 MVP 목표 관제 화면의 구성을 정리한다.
+> 오래된 Grafana wireframe이 아니라 `merge/apps/dashboard-web/src`의 실제 구현
+> 화면을 기준으로 정리한다. 현장 Grafana는 별도 운영 화면이며 이 SPA의 route가
+> 아니다.
 
----
+## 공통 Shell
 
-## 🖥️ 현재 화면 — factory-a Grafana
+데스크톱은 좌측 Sidebar와 상단 TopBar, 본문으로 구성한다.
 
-현재 화면은 단일 공장(`factory-a`) 운영자를 위한 로컬 Grafana 관제 화면이다.
+Sidebar:
 
-접근 주소: `http://10.10.10.202`
-
-### 영역 구성
-
-**영역 1 · 환경 센서**
-
-```
-[ 현장 온도 ]   [ 현장 습도 ]   [ 현장 기압 ]
-  Time series     Time series     Time series
-```
-
-- BME280 센서 수집 데이터를 시계열로 표시한다.
-- 장애 전후 데이터 공백을 시각적으로 확인하는 데 사용한다.
-
-**영역 2 · AI 결과**
-
-```
-[ 화재 감지 ]   [ 넘어짐 감지 ]   [ 굽힘 감지 ]   [ 이상 소음 감지 ]
-    Stat              Stat              Stat              Stat
+```text
+Fleet
+  전체 개요
+Factories
+  허용된 factory 목록
+System
+  클라우드 인프라   # can_view_system
+  사용자 관리       # can_manage_users
+Workspace
+  일간 보고서
+  로그아웃
 ```
 
-- 최근 N개(기본 10개) 값의 평균으로 상태를 판정한다.
-- 원본 0/1 값 대신 `안전 / 주의 / 위험 레이블`로 표시한다.
+공장 항목은 risk dot과 score를 표시한다. Cloud Infra 항목은 overall status dot을
+표시한다. Sidebar는 접기/펴기가 가능하고 상태를 브라우저에 보존한다.
 
-**영역 3 · 노드 상태**
+TopBar는 breadcrumb, WebSocket 상태, refresh interval selector, 수동 refresh,
+현재 시각을 화면 기능에 따라 표시한다.
 
-```
-[ Node Exporter Full — Dashboard ID 1860 ]
-  master / worker1 / worker2
-  CPU · Memory · Disk · Network
-```
+## Login과 Callback
 
-- 표준 Grafana 커뮤니티 대시보드(ID 1860)를 재사용한다.
-- 장애 테스트 중 worker2 상태 변화를 확인한다.
+Login은 Aegis-π 식별자, Cognito 인증 안내, 단일 로그인 버튼으로 구성한다.
+Callback은 인증 처리 spinner를 표시하고 실패 시 오류와 재시도 동작을 제공한다.
 
----
+## Fleet `/`
 
-## 🎯 MVP 목표 화면 — 멀티 팩토리 관제
+### Fleet Safety Pulse
 
-MVP 목표 화면은 **본사 관제 담당자**가 여러 공장을 한 화면에서 비교하고 우선 대응 대상을 식별하는 구조다.
+0~100 safety score 축을 `위험 0~49`, `주의 50~84`, `안전 85~100` band로
+표시한다. 공장 점과 label이 겹치지 않도록 위치를 보정하며, 상단에 전체/위험/
+주의/안전 공장 수를 표시한다.
 
-Dashboard VPC의 Route53/ALB/WAF/Auth를 통해 제공한다. Tailscale/VPN 없이 접근 가능하다.
+### Factory Card
 
-### 영역 구성
+각 카드는 다음 정보를 같은 위치에 둔다.
 
-**영역 1 · 공장별 위험 카드**
+- 환경 유형과 factory ID
+- risk level badge
+- safety score와 band marker
+- node ready/total
+- pipeline badge
+- 최근 10분 trend chart
+- 상위 원인 3개
 
-```
-┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-│  factory-a   │  │  factory-b   │  │  factory-c   │
-│  🔴 위험     │  │  🟡 주의     │  │  🟢 안전     │
-│  Score: 78   │  │  Score: 42   │  │  Score: 15   │
-│  ↑ 상승 중   │  │  → 안정      │  │  → 안정      │
-└──────────────┘  └──────────────┘  └──────────────┘
-```
+카드 전체가 공장 상세 이동 버튼이며 keyboard focus와 접근 가능한 label을 가진다.
 
-각 카드에서 확인하는 정보:
-- 공장명과 현재 위험 상태 (안전/주의/위험)
-- Risk Score 수치
-- 최근 10분 추세 (상승/하락/안정)
+### Recent Changes
 
-**영역 2 · 센서 현황**
+최근 10분 risk level 변화 중 악화 event를 표시한다. 전체/공장 selector가 있고,
+새 event가 없을 때와 로딩 중을 구분한다.
 
-선택한 공장의 센서 필드별 현재 값과 상태를 표시한다.
+## Factory Detail `/factory/:factoryId`
 
-```
-온도    28.3°C   🟡 주의
-습도    71.2%    🟡 주의
-AI 이벤트율  6/hr   🟢 안전
-스토리지   62%    🟢 안전
-```
+### Hero
 
-**영역 3 · 이상 시스템 목록**
+safety score, risk/pipeline/stale badge, 10분 trend, node ready, 갱신 시각을
+상단에서 한 번에 비교한다.
 
-```
-[ 이상 시스템 ]
-  worker2  NotReady  since 14:32
-  edge-agent  heartbeat miss  since 14:33
-```
+### Tabs
 
-- 시스템 축 이상 항목을 목록으로 표시한다.
-- pipeline_status 이상도 이 영역에 함께 표시한다.
-
-**영역 4 · 최근 로그**
-
-```
-[ 최근 이벤트 ]
-  14:35  factory-a  위험 → 주의 전환
-  14:33  factory-a  edge-agent heartbeat miss
-  14:30  factory-b  배포 완료 (ArgoCD sync)
-```
-
----
-
-## 📊 AI 상태 해석 매핑
-
-현재 factory-a Grafana와 후속 MVP 화면 모두 동일한 매핑을 사용한다.
-
-| 값 범위 | 상태 |
+| Tab | 주요 내용 |
 |---|---|
-| 0.0 ~ 0.2 | 🟢 안전 |
-| 0.3 ~ 0.7 | 🟡 주의 |
-| 0.8 ~ 1.0 | 🔴 위험 레이블 |
+| Overview | top causes, 현재 센서/AI, node/workload/device/heartbeat 요약 |
+| Environment History | 안전 점수, 온도/습도/기압, AI history chart |
+| Infrastructure | node table, 자원 chart, workload와 pipeline 상세 |
+| Timeline | risk level/score 변화 event |
 
-위험 레이블 상세:
+History selector는 `1H/6H/12H/24H`다. Timeline selector는
+`10M/1H/6H/24H/CUSTOM`이며 Custom은 최근 24시간 범위의 날짜/시간 selector를
+제공한다.
 
-| 필드 | 위험 레이블 |
+Chart는 loading, empty, raw snapshot, bucket aggregate를 구분한다. 장기 history는
+평균선, 최소/최대 또는 변동 범위, threshold, sample/bucket 정보를 사용한다.
+
+## Cloud Infra `/cloud-infra`
+
+공장 화면과 분리된 System 화면이다.
+
+상단:
+
+- overall status
+- fast/slow 수집 age
+- fast/slow stale badge
+- 수동/자동 refresh
+
+본문:
+
+1. 핵심 상태 Health strip
+2. component matrix
+3. dependency rail
+4. 비즈니스 파이프라인
+5. Dashboard runtime: ECS, ALB
+6. 데이터 저장소: Redis, RDS
+7. 공장 최신성
+8. 관리 플레인: EKS node/pod, ArgoCD
+9. 스토리지 최신성
+10. 최근 1시간 상태 흐름
+
+`normal`, `warning`, `critical`, `unknown`을 각각 정상, 주의, 위험, 미확인으로
+표시한다. `reasons[]`는 상태 근거 chip, `errors[]`는 수집 실패 정보로 표시한다.
+LATEST가 없으면 `available:false` empty state를 사용한다.
+
+## Reports `/reports`
+
+상단 selector 영역:
+
+- 허용된 공장 segmented selector
+- System 권한 사용자용 별도 `cloud-infra` selector
+- 날짜 picker와 최근 날짜 shortcut
+- PDF, Word, refresh action
+
+본문은 Markdown의 제목, 문단, 목록, 표, bold, inline code를 렌더링한다.
+PDF는 인쇄 dialog, Word는 실제 `.docx` 다운로드다. 보고서가 ready 상태일 때만
+내보내기 action이 활성화된다.
+
+상태는 로딩, 보고서 없음, API 오류, 공장 미선택, 정상 본문을 구분한다.
+
+## User Management `/admin/users`
+
+2열 작업 화면이다.
+
+- 왼쪽: active 사용자 table, 역할 filter, 수정/삭제 action
+- 오른쪽: 생성/수정 editor
+
+Editor는 이메일, 이름, 역할, 공장 배정, System 권한을 다룬다. 수정 시 이메일은
+비활성화된다. `super_admin`은 전체 공장으로 표시되고, `factory_admin`은 공장별
+checkbox를 사용한다. 삭제는 확인 dialog 후 수행한다.
+
+좁은 화면에서는 table과 editor를 단일 열로 전환하고 table은 가로 스크롤한다.
+
+## 상태와 데이터 신뢰도
+
+| 화면 상태 | 시각 처리 |
 |---|---|
-| `fire_detected` | 화재 |
-| `fallen_detected` | 넘어짐 |
-| `bending_detected` | 굽힘 |
-| `is_danger` | 이상 소음 |
+| loading | spinner |
+| empty | 원인에 맞는 빈 상태 문구 |
+| error | 위험 tone, 오류 내용, 다시 시도 |
+| stale | warning badge와 age |
+| unknown | 회색 미확인, 필요 시 collection error |
+| background refresh | 기존 데이터를 유지 |
+| WebSocket reconnect | 연결 상태 label |
 
----
+`null` 또는 미수신 값은 정상 값으로 해석하지 않고 `-`, 미계산, 수집 대기,
+미확인 중 문맥에 맞는 label을 사용한다.
 
-## 🔄 현재 → 목표 화면 차이
+## 반응형과 접근성
 
-| 항목 | 현재 (factory-a Grafana) | 목표 (MVP Dashboard) |
-|---|---|---|
-| 대상 사용자 | 현장 운영자 | 본사 관제 담당자 |
-| 공장 수 | 단일 (factory-a) | 멀티 (factory-a/b/c) |
-| 접근 방식 | 로컬 IP (Tailscale) | Route53/ALB/WAF/Auth |
-| 데이터 소스 | InfluxDB + Prometheus 직접 쿼리 | latest status store (read-only) |
-| 위험도 표현 | 없음 (센서값 직접 표시) | Risk Score 카드 |
-| 시스템 상태 | Node Exporter 1860 | 이상 시스템 목록 |
-| 파이프라인 상태 | 없음 | pipeline_status 통합 표시 |
+- 800px 이하에서 Sidebar는 overlay drawer다.
+- 1, 2, 3, 4열 grid는 viewport에 따라 축소된다.
+- table, tab, selector, 보고서 표는 필요한 경우 가로 스크롤한다.
+- icon-only button은 `aria-label`과 `title`을 가진다.
+- 공장 카드는 실제 `button`으로 keyboard 실행이 가능하다.
+- 주요 control에 `focus-visible` outline을 표시한다.
+- 상태는 색만 쓰지 않고 badge text, dot, label을 함께 사용한다.
+- `prefers-reduced-motion`에서는 transition과 animation을 줄인다.
 
----
+## 현장 Grafana와의 구분
 
-> **관련 문서**
-> - [📺 관제 화면 — 사용자 플로우](dashboard-user-flow)
-> - [📺 관제 화면 — 데이터 모델](dashboard-data-model)
-> - [🛡️ Dashboard VPC 설계](architecture-dashboard-vpc)
+factory-a 현장 Grafana의 BME280 time series, AI stat, Node Exporter 1860은
+로컬 운영 도구로 유지된다. 본 문서의 Dashboard Web은 Cognito 인증, 멀티 공장
+Fleet, 공장 상세 history/Timeline, Cloud Infra, Reports, User Management를
+제공하는 별도 SPA다.
+
+> 관련 문서
+> - [Dashboard Web](component-dashboard-web)
+> - [Dashboard 사용자 흐름](dashboard-user-flow)
+> - [인증과 RBAC](security-auth-rbac)

@@ -1,49 +1,43 @@
-# 🏛️ ADR — Foundation / Hub 분리
+# ADR - Foundation / Hub 분리
 
-> Terraform 루트를 `foundation`과 `hub`로 나누는 결정 기록이다.
+| 메타데이터 | 값 |
+| --- | --- |
+| 상태 | accepted |
+| 결정일 | 2026-05-09 (통합 아키텍처 기준 문서화일) |
+| 현재 유효 여부 | 유효, 단 리소스 목록은 현재 Terraform 기준으로 갱신 |
+| Superseded 관계 | DynamoDB 소유권은 2026-05-21 `0021-dynamodb-to-foundation`이 후속 확장 |
+| 구현 근거 | `merge/infra/foundation/`, `merge/infra/hub/`, build/destroy scripts |
+| 검증 근거 | `merge/docs/ops/14_hub_run_commands.md`, Hub-only rebuild 검증 기록 |
+
+> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `merge/docs/merge/adr-conflicts.md`의 통합 이력을 따른다.
 
 ---
 
 ## 결정
 
-AWS 인프라는 장기 데이터/공통 리소스와 EKS Hub 리소스를 분리한다.
+AWS 리소스를 생명주기에 따라 분리한다.
 
-| Terraform root | 역할 |
-|---|---|
-| `infra/foundation` | S3, AMP, IoT Rule 등 Hub 재생성과 분리할 리소스 |
-| `infra/hub` | VPC, subnet, NAT, EKS, node group, Route53/ACM, IRSA |
+| Terraform root | 현재 책임 |
+| --- | --- |
+| `infra/foundation` | S3 data bucket, ECR, FactoryStatus DynamoDB, 공통 DNS/인증서 등 Hub와 분리해 보존할 리소스 |
+| `infra/hub` | Hub VPC/subnet/NAT, EKS/node group, Hub IAM/IRSA와 관측 add-on |
+| `infra/data-pipeline` | DataProcessor, IoT Rule, Scheduler, aggregator, collector, alert dispatcher 등 재배포 가능한 처리 계층 |
 
----
-
-## 배경
-
-Aegis-Pi는 비용 절감을 위해 Hub EKS와 네트워크 리소스를 자주 삭제하고 재생성할 수 있어야 한다. 반면 S3 raw/processed 데이터, AMP workspace, IoT Rule 같은 리소스는 데이터 플레인 기준과 연결되므로 Hub 생명주기와 항상 같지 않다.
-
-하나의 Terraform root로 관리하면 `destroy` 시 보존해야 할 리소스까지 함께 삭제될 위험이 커진다.
+초기 설명처럼 IoT Rule과 Lambda를 foundation 소유로 보지 않는다. 현재 구현에서 이들은 `infra/data-pipeline`이 관리하며 foundation의 S3/DynamoDB를 data source로 조회한다.
 
 ---
 
-## 설계 원칙
+## 이유
 
-| 원칙 | 설명 |
-|---|---|
-| 생명주기 분리 | 자주 지우는 Hub와 보존성이 필요한 foundation을 분리 |
-| 비용 통제 | Hub EKS/NAT/ALB 같은 fixed-cost 리소스를 빠르게 제거 |
-| 재현성 | 삭제 후 `build-all.sh` 계열 스크립트로 동일 기준 재생성 |
-| 책임 경계 | Terraform은 AWS 인프라, Ansible은 bootstrap |
+- 비용이 큰 Hub EKS/VPC를 데이터와 분리해 삭제할 수 있다.
+- S3/DynamoDB 식별자와 데이터가 Hub rebuild에 종속되지 않는다.
+- 처리 코드와 schedule은 data-pipeline에서 독립적으로 재배포한다.
+- Terraform root별 state와 destroy 순서를 명확히 한다.
 
 ---
 
-## 결과
+## 결과와 경계
 
-- Hub 삭제가 foundation 데이터 기준을 반드시 삭제하지 않는다.
-- `destroy-all.sh`는 IoT Secret, IoT/foundation, Hub 삭제 순서를 명확히 관리한다.
-- Hub 재생성은 Terraform apply 후 Ansible bootstrap 순서로 수행한다.
-- 비용 기준은 `docs/ops/15_aws_cost_baseline.md`와 연동해 관리한다.
+Hub-only destroy/build 중에도 Spoke publisher, IoT Core, data-pipeline, DynamoDB/S3, ECS Dashboard를 유지하면 데이터 수집은 계속된다. Hub 복구 후에는 ArgoCD cluster/ApplicationSet 연결과 Slow Collector의 EKS access binding을 복구한다.
 
----
-
-> **관련 문서**
-> - [제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [하드웨어 배치](architecture-hardware)
-> - [로드맵](roadmap)
+Foundation까지 삭제하는 전체 destroy는 데이터 보존 시나리오가 아니다. 또한 data-pipeline은 foundation DynamoDB를 data source로 조회하므로 destroy는 `data-pipeline -> foundation`, build는 `foundation -> data-pipeline` 순서를 지켜야 한다.

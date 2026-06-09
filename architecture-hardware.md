@@ -1,195 +1,171 @@
-# 📍 하드웨어 배치 & 인프라 구성
+# 하드웨어 배치 & 인프라 구성
 
-> Aegis-Pi를 구성하는 물리 노드, VM, 클라우드 리소스의 배치와 스펙을 정리한다.
-
----
-
-## 🏭 factory-a — 운영형 Spoke
-
-실제 공장 환경을 대표하는 Raspberry Pi K3s 3-node 클러스터다.
-
-### 노드 구성
-
-```
-factory-a 클러스터
-├── master   10.10.10.10  ── K3s Control Plane
-├── worker1  10.10.10.11  ── Failover Standby
-└── worker2  10.10.10.12  ── 센서 / AI / Audio 우선 배치
-```
-
-| 노드 | IP | 역할 | 특이사항 |
-|---|---|---|---|
-| `master` | 10.10.10.10 | K3s Control Plane | OS cron 기반 failback 실행 |
-| `worker1` | 10.10.10.11 | Failover Standby | worker2 장애 시 워크로드 승계 |
-| `worker2` | 10.10.10.12 | 센서·AI·Audio 우선 | Preferred Affinity 설정 |
-
-### 워크로드 배치 정책
-
-```yaml
-# worker2를 선호하되, 불가 시 worker1으로 스케줄
-affinity:
-  nodeAffinity:
-    preferred: worker2
-tolerationSeconds: 30   # worker2 NotReady 후 30초 뒤 worker1으로 이동
-```
-
-- **Failover**: worker2가 NotReady가 되면 30초 후 worker1에서 자동 기동
-- **Failback**: master의 OS cron이 worker2 Ready 상태를 확인 후 순차 재배치
-- **조건부 Failback**: worker2에 대상 Pod가 이미 Running이면 skip
-
-### 관리 UI 주소
-
-| 서비스 | 주소 | 비고 |
-|---|---|---|
-| ArgoCD | `http://10.10.10.200` | MetalLB LoadBalancer IP |
-| Longhorn | `http://10.10.10.201` | MetalLB LoadBalancer IP |
-| Grafana | `http://10.10.10.202` | MetalLB LoadBalancer IP |
+> 물리 노드, VM Spoke, AWS managed runtime을 혼동하지 않도록 현재 배치와 역할을 분리해 정리한다.
 
 ---
 
-## ☁️ 2번 VPC — Control / Management VPC
+## factory-a — 운영형 Raspberry Pi Spoke
 
-중앙 배포와 운영 관측을 담당하는 AWS EKS Hub 영역이다.
+`factory-a`는 실제 Safe-Edge 운영 기준선이다.
 
-### 클러스터 기본값
+| 노드 | IP | 역할 | 배치 기준 |
+| --- | --- | --- | --- |
+| `master` | `10.10.10.10` | K3s control-plane, CoreDNS/metrics-server/Traefik/MetalLB, Grafana | control-plane 안정성 우선 |
+| `worker1` | `10.10.10.11` | ArgoCD, Prometheus, InfluxDB, Longhorn 운영 파드, failover 대상 | worker2 장애 시 AI/audio/BME 승계 |
+| `worker2` | `10.10.10.12` | AI, audio, BME280, edge data-plane 우선 배치 | 현장 장치/센서 workload preferred |
 
-| 항목 | 값 |
-|---|---|
-| **Region** | ap-south-1 (Mumbai) |
-| **Cluster** | AEGIS-EKS |
-| **Kubernetes** | 1.34 |
-| **Node Group** | AEGIS-EKS-node |
-| **Instance** | t3.medium × 2 (ON_DEMAND) |
-| **AZ** | ap-south-1a, ap-south-1c |
-| **VPC CIDR** | 10.0.0.0/16 |
-
-### 네트워크 구성
-
-```
-VPC (10.0.0.0/16)
-├── Public Subnet (ap-south-1a)   ── NAT Gateway, ALB
-├── Public Subnet (ap-south-1c)   ── NAT Gateway, ALB
-├── Private Subnet (ap-south-1a)  ── EKS Node
-└── Private Subnet (ap-south-1c)  ── EKS Node
-
-Internet Gateway
-NAT Gateway (AZ별 1개)
-```
-
-### Admin UI (HTTPS)
+서비스 VIP는 MetalLB로 제공한다.
 
 | 서비스 | 주소 |
-|---|---|
-| ArgoCD | `https://argocd.minsoo-tech.cloud` |
-| Grafana | `https://grafana.minsoo-tech.cloud` |
-
-> Route53 → ACM → 공유 Public ALB → Ingress 경로로 제공된다.
-
-## 📊 1번 VPC — Data / Dashboard VPC
-
-사용자 대시보드와 데이터 처리를 담당하는 후속 VPC다. Control / Management VPC와 직접 네트워크 연결하지 않고, S3 processed/latest와 latest status store를 read-only IAM 권한으로 조회한다.
-
-| 영역 | 역할 |
-|---|---|
-| Public Subnet | ALB, WAF, ACM |
-| Private App Subnet | Dashboard Web/API, Event Processor, Risk Engine |
-| Private Data Subnet | RDS/PostgreSQL, Redis/ElastiCache, OpenSearch |
+| --- | --- |
+| ArgoCD | `http://10.10.10.200` |
+| Longhorn | `http://10.10.10.201` |
+| Grafana | `http://10.10.10.202` |
 
 ---
 
-## 📝 2026-05-13 멘토링 반영
+## factory-a workload 배치
 
-### 기존 초안
+```text
+master:
+  - K3s server / Kubernetes control-plane
+  - MetalLB / Traefik
+  - Grafana
 
-기존 하드웨어/인프라 문서는 `factory-a`를 실제 Raspberry Pi 운영형 Spoke로 두고, `factory-b/c`를 Mac/Windows VM 테스트베드 Spoke로 구성하는 계획을 설명했다.
+worker1:
+  - ArgoCD
+  - Prometheus
+  - InfluxDB
+  - Longhorn 운영 파드
+  - worker2 장애 시 AI/audio/BME failover 대상
 
-### 변경 이유
-
-멘토링에서는 VM Spoke가 실제 공장 환경을 완전히 대체한다는 식으로 보이지 않도록, 무엇을 검증하기 위한 테스트베드인지 명확히 해야 한다는 피드백이 있었다.
-
-### 보강 방향
-
-`factory-b/c`는 실센서 정확도 검증이 아니라 멀티 Spoke 배포, topic/prefix 분리, 수신 성공률, 지연시간, Risk Score 분리 계산, Dashboard 카드 분리 표시를 검증하는 환경으로 설명한다.
-
----
-
-## 🖥️ factory-b — 테스트베드 Spoke (Mac mini)
-
-Mac mini 위에 UTM VM을 올려 K3s 단일 노드 클러스터를 구성한다.
-`factory-b`는 실제 센서 정확도를 검증하는 환경이 아니라, 멀티 factory 확장 시 중앙 배포, topic/prefix 분리, 데이터 수신 성공률, 지연시간, Risk Score 분리 계산을 검증하는 테스트베드다.
-
-| 항목 | 값 |
-|---|---|
-| **Host** | Mac mini |
-| **VM Tool** | UTM |
-| **Guest OS** | Ubuntu Server LTS |
-| **CPU** | 2 vCPU |
-| **Memory** | 4 GiB |
-| **Disk** | 40 GiB |
-| **Network** | Shared 또는 Bridged |
-| **K3s 구성** | Single-node |
-| **입력 방식** | Dummy Sensor (stable-lab 프로파일) |
-
----
-
-## 🖥️ factory-c — 테스트베드 Spoke (Windows)
-
-Windows PC 위에 VirtualBox VM을 올려 K3s 단일 노드 클러스터를 구성한다.
-`factory-c`는 Windows 호스트 기반 VM에서도 동일한 Spoke 패턴이 적용되는지 확인하고, noisy-vm 프로파일로 더 불안정한 dummy anomaly 시나리오를 검증한다.
-
-| 항목 | 값 |
-|---|---|
-| **Host** | Windows PC |
-| **VM Tool** | VirtualBox |
-| **Guest OS** | Ubuntu Server LTS |
-| **CPU** | 2 vCPU |
-| **Memory** | 4 GiB |
-| **Disk** | 40 GiB |
-| **Network** | NAT 또는 Bridged |
-| **K3s 구성** | Single-node |
-| **입력 방식** | Dummy Sensor (noisy-vm 프로파일) |
-
----
-
-## ✅ VM Spoke 검증 목표
-
-`factory-b/c`의 목적은 실제 공장 설비를 완전히 대체하는 것이 아니라, 멀티 Spoke 관제 흐름이 공장별로 분리되어 동작하는지 증명하는 것이다.
-
-| 검증 항목 | 기준 |
-|---|---|
-| 클러스터 식별 | Hub에서 `factory-a/b/c`가 독립 Spoke로 구분됨 |
-| 배포 분리 | ApplicationSet이 factory별 values를 적용함 |
-| topic 분리 | `aegis/factory-b/*`, `aegis/factory-c/*`로 분리 송신 |
-| S3 prefix 분리 | `raw/factory-b/`, `raw/factory-c/` 경로에 분리 적재 |
-| payload 기준 | 실제 센서/상태 메시지와 유사한 크기와 주기 사용 |
-| 수신 성공률 | 정해진 기간 동안 factory별 성공률/실패율 측정 |
-| 지연시간 | IoT Core 수신부터 latest status 반영까지 측정 |
-| Risk Score | factory별 위험도가 독립 계산됨 |
-| Dashboard 표시 | 공장별 카드와 상태 변화가 분리 표시됨 |
-
-MVP 문서에서는 VM Spoke를 "실제 센서 검증"이 아니라 "멀티 공장 데이터/배포 흐름 검증"으로 설명한다.
-
----
-
-## 🔑 리소스 명명 규칙
-
-모든 AWS 리소스는 아래 패턴을 따른다.
-
-```
-AEGIS-[resource]-[feature]-[zone]
-
-예시:
-  AEGIS-EKS              → EKS 클러스터
-  AEGIS-EKS-node         → Node Group
-  AEGIS-VPC              → VPC
-  AEGIS-NAT-public-a     → NAT Gateway (ap-south-1a)
-  AEGIS-AMP-hub          → AMP Workspace
-  AEGIS-IoTThing-factory-a → IoT Thing
+worker2:
+  - safe-edge-integrated-ai
+  - safe-edge-audio
+  - bme280-sensor
+  - edge-iot-publisher
+  - factory-a-log-adapter
 ```
 
+AI/audio/BME와 edge data-plane은 `worker2 preferred, worker1 failover, master avoid` 정책을 따른다. `worker2`가 NotReady가 되면 workload는 `worker1`에서 재기동되고, `worker2`가 Ready로 돌아오면 master의 OS cron 기반 failback이 순차 재배치를 수행한다.
+
 ---
 
-> **관련 문서**
-> - [🖥️ 시스템 아키텍처](architecture-system)
-> - [💾 데이터 생명주기](architecture-data-lifecycle)
-> - [🔴 Failover & 복구](scenario-failover-recovery)
+## snapshot uploader 제약
+
+AI snapshot은 Longhorn RWO PVC가 아니라 node-local hostPath를 사용한다.
+
+```text
+/app/snapshots
+  -> /var/lib/safe-edge/snapshots
+```
+
+이 방식은 worker2 장애 시 RWO Multi-Attach 때문에 AI Pod가 `worker1`에서 `ContainerCreating`에 머무는 문제를 피하기 위한 운영 기준이다. Snapshot uploader는 worker2의 node-local snapshot 위치에 의존하므로 worker2 우선 배치와 함께 다룬다. worker2 장애 중에는 기존 runtime failover를 우선하고, snapshot 업로드 공백은 재기동 후 보정 대상이다.
+
+---
+
+## factory-b — Mac mini VM 테스트베드
+
+`factory-b`는 Mac mini 위 UTM VM으로 구성한 K3s 테스트베드다.
+
+| 항목 | 값 |
+| --- | --- |
+| Host | Mac mini |
+| VM Tool | UTM |
+| Guest OS | Ubuntu Server LTS |
+| K3s | VM 기반 Spoke |
+| 입력 | Dummy Sensor (`stable-lab` 성격) |
+| 목적 | 멀티 Spoke 배포, topic/prefix 분리, 수신 성공률, 지연시간, Dashboard 공장별 카드 분리 검증 |
+
+---
+
+## factory-c — Windows VM 테스트베드
+
+`factory-c`는 Windows PC 위 VirtualBox VM으로 구성한 K3s 테스트베드다.
+
+| 항목 | 값 |
+| --- | --- |
+| Host | Windows PC |
+| VM Tool | VirtualBox |
+| Guest OS | Ubuntu Server LTS |
+| K3s | VM 기반 Spoke |
+| 입력 | Dummy Sensor (`noisy-vm` 성격) |
+| 목적 | 다른 호스트/네트워크 조건에서도 Spoke 등록, GitOps 배포, MQTT topic 분리, Dashboard read model 분리가 유지되는지 검증 |
+
+VM Spoke는 실제 센서 정확도 검증 환경이 아니다. 멀티 공장 제어/데이터 경로가 공장별로 분리되는지 검증하기 위한 환경이다.
+
+---
+
+## Hub EKS — Control / Management VPC
+
+Hub EKS는 물리 장비가 아니라 AWS managed Kubernetes runtime이다.
+
+| 항목 | 값 |
+| --- | --- |
+| Region | `ap-south-1` |
+| VPC | Control / Management VPC `10.0.0.0/16` |
+| Cluster | `AEGIS-EKS` |
+| Kubernetes | `1.34` |
+| Node group | `AEGIS-EKS-node` |
+| Instance | `t3.medium` x 2, ON_DEMAND |
+| AZ | `ap-south-1a`, `ap-south-1c` |
+| NAT | 단일 NAT Gateway, 첫 번째 public subnet에 배치 |
+
+Hub EKS의 private subnet에는 ArgoCD, Tailscale Operator/Connector, Grafana, AWS Load Balancer Controller가 배치된다. Admin UI는 public ALB/Ingress를 선택적으로 사용한다.
+
+---
+
+## Data / Dashboard VPC — ECS Fargate Runtime
+
+Dashboard는 K3s/EKS가 아니라 Data / Dashboard VPC의 ECS Fargate Backend가 담당한다.
+
+| 항목 | 값 |
+| --- | --- |
+| VPC | Data / Dashboard VPC `10.20.0.0/16` 기준 |
+| Public subnet | ALB, NAT Gateway |
+| Private app subnet | ECS Fargate Backend, Lambda notifier, ElastiCache Redis |
+| Private data subnet | RDS PostgreSQL |
+| NAT | 단일 NAT Gateway, 첫 번째 public subnet에 배치 |
+| Backend | ECS Fargate, 1 vCPU / 2 GiB 기준, desired/min 2 |
+| Web | S3 SPA + CloudFront + WAF |
+| Auth | Cognito Hosted UI |
+
+대표 이미지의 Data / Dashboard VPC CIDR은 논리 예시이며, 현재 Terraform 기본값은 `10.20.0.0/16`이다. 운영 기준은 Hub의 Control / Management VPC `10.0.0.0/16`과 겹치지 않는 별도 CIDR을 사용한다는 점이다.
+
+Data / Dashboard VPC는 DynamoDB Gateway endpoint와 S3 Gateway endpoint를 사용해 주요 managed service read/write가 NAT를 불필요하게 통과하지 않도록 한다. Secrets Manager 등 일부 외부 호출은 NAT 경로를 사용할 수 있다.
+
+---
+
+## AWS managed / global services
+
+아래 구성은 특정 하드웨어나 K3s/EKS 노드가 아니다.
+
+| 서비스 | 역할 |
+| --- | --- |
+| AWS IoT Core | MQTT mTLS 수신, IoT Rule 실행 |
+| Lambda data processor | telemetry 정규화, DynamoDB/S3 갱신 |
+| DynamoDB | LATEST, HISTORY#STATE, GRAPH#5M, CLOUD#infra read model |
+| S3 data bucket | raw, processed, processed_agg, reports |
+| Cognito | Hosted UI, JWT 발급, Admin API |
+| CloudFront + WAF | Dashboard SPA 전역 배포와 보호 |
+| Bedrock | 일간 report generator의 선택적 요약 모델 |
+
+---
+
+## Active / Optional / Retired
+
+| 상태 | 구성 |
+| --- | --- |
+| Active | factory-a 3-node K3s, factory-b/c VM Spoke, Hub EKS, Data / Dashboard ECS Fargate, RDS PostgreSQL Single-AZ, Redis single node, VPC별 단일 NAT |
+| Optional | Admin UI ALB, Bedrock report generator 확장, RDS Multi-AZ, Redis HA |
+| Retired / 과거 이력 | AMP, Hub Prometheus Agent, Hub risk-normalizer 파드 |
+
+---
+
+## 관련 문서
+
+- [시스템 아키텍처](architecture-system)
+- [제어 플레인 & 데이터 플레인](architecture-control-data-plane)
+- [Hub EKS 네임스페이스](architecture-hub-namespaces)
+- [Tailscale Mesh VPN](architecture-tailscale-mesh)
+- [데이터 생명주기](architecture-data-lifecycle)

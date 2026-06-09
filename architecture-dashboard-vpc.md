@@ -1,177 +1,153 @@
-# 🛡️ Dashboard VPC 설계
+# Dashboard VPC 설계
 
-> 본사 관리자 대시보드를 Tailscale/VPN 의존 없이 제공하기 위한 별도 VPC 보안 설계를 정리한다.
+> Data/Dashboard 영역의 현재 구현 기준 아키텍처를 정리한다. 이 문서는 `merge/infra/data-dashboard*` Terraform root와 `merge/apps/dashboard-backend` FastAPI 구현을 기준으로 한다.
 
 ---
 
-## 🎯 핵심 결정
+## 핵심 결정
 
-**Data / Dashboard VPC와 Control / Management VPC(EKS Hub)는 네트워크로 직접 연결하지 않는다.**
+Data/Dashboard VPC와 Control/Management VPC는 네트워크로 직접 연결하지 않는다. Dashboard Backend는 EKS Hub, ArgoCD, Spoke K3s API, Tailscale 제어망을 호출하지 않고, AWS 관리형 저장소와 Cognito/RDS 권한 모델만 사용한다.
 
-이 결정은 모든 MVP에서 반드시 필요한 정답이 아니라, 고객 요구사항상 관제 사용자와 운영 관리자의 접근 범위가 분리될 수 있다는 가정에 기반한 목표 설계다. 초기 규모에서는 하나의 VPC 안에서 subnet, security group, IAM으로도 구현 가능하지만, Aegis-Pi는 역할 분리와 보안 감사 요구가 강화되는 상황을 고려해 Dashboard 영역을 별도 경계로 둔다.
-
-두 영역 사이의 공유 지점은 **네트워크가 아닌 AWS 관리형 저장소와 IAM 권한**이다.
-
-```
-제어망 (Tailscale)             데이터 접근
-────────────────────           ──────────────────────────
-Hub → Spoke 배포               Dashboard API → S3 processed/latest
-Hub → Spoke 운영               Dashboard API → latest status store
-Hub K3s API 접근               (read-only IAM만 허용)
-
-↑ 이 두 경로는 완전히 분리된다
+```text
+브라우저
+  -> CloudFront + S3 Dashboard Web SPA
+  -> Cognito Hosted UI 로그인
+  -> ALB HTTPS
+  -> ECS Fargate FastAPI Backend
+      -> DynamoDB FactoryStatus read
+      -> S3 reports/processed read
+      -> RDS PostgreSQL metadata
+      -> Redis Pub/Sub subscribe
 ```
 
-이 설계의 목적은 세 가지다.
-
-1. **침해 범위 축소**: Dashboard가 공격받아도 배포 파이프라인과 K3s에 접근 불가
-2. **Lateral Movement 방지**: VPC Peering/Transit Gateway 없이 네트워크 이동 차단
-3. **최소 권한 원칙**: Dashboard API는 조회 전용 저장소 권한만 보유
+이 경계의 목적은 관제 화면 침해가 제어 평면 침해로 이어지지 않게 하는 것이다. Dashboard는 준실시간 관제 시스템이고, 실시간 제어 시스템이 아니다. 제어 명령, 배포, K3s API 조작은 Control/Management 경로에서만 수행한다.
 
 ---
 
-## 🧭 VPC 분리 판단 기준
+## Terraform Root 분리
 
-실무에서 VPC 분리 여부는 기술 선호가 아니라 고객 요구사항과 운영 책임 경계로 판단한다.
+| Root | 성격 | 주요 리소스 |
+| --- | --- | --- |
+| `merge/infra/data-dashboard/` | runtime, 재생성 가능 | VPC, subnet, NAT, ALB, ECS Fargate, RDS, Redis, Lambda notifier, VPC endpoint, API DNS |
+| `merge/infra/data-dashboard-permanent/` | 영구 자원 | Cognito, ECR, S3 Web bucket, CloudFront, CloudFront ACM, `aegis-daily-report`, GitHub OIDC |
+| `merge/infra/data-dashboard-dns/` | 영구 DNS | Route53 hosted zone |
 
-| 판단 기준 | 1개 VPC가 가능한 경우 | VPC 분리가 타당한 경우 |
-|---|---|---|
-| 사용자 역할 | 운영자와 관제 사용자의 권한 차이가 작다 | 관리자, 운영자, 보안 담당자, 외부 사용자의 접근 범위가 다르다 |
-| 보안 요구 | subnet, security group, IAM으로 통제 가능하다 | 네트워크 경계 자체를 분리해야 하는 요구가 있다 |
-| 고객 요구사항 | 별도 망 분리 요구가 없다 | 고객 보안 정책, 감사, 개인정보 보호 요구가 있다 |
-| 운영 복잡도 | 작은 MVP이고 운영 주체가 단순하다 | 관리/운영/보안 책임 주체가 분리된다 |
-
-Aegis-Pi 문서에서는 Dual VPC를 "항상 더 좋은 구조"가 아니라, 고객 요구사항이 강화되는 경우를 고려한 확장형 기준 설계로 설명한다.
+`data-dashboard/` root는 permanent root의 remote state를 읽어 Cognito, S3 Web, CloudFront, ECR, daily report table 정보를 사용한다. DNS hosted zone은 destroy/apply 주기와 분리된다.
 
 ---
 
-## 📝 2026-05-13 멘토링 반영
+## 네트워크 구조
 
-### 기존 초안
+`data-dashboard` root는 별도 VPC 안에 public, private-app, private-data subnet을 AZ별로 만든다.
 
-기존 Dashboard VPC 초안은 사용자 대시보드가 ArgoCD, Tailscale, EKS API 같은 제어 평면에 직접 접근하지 않도록 VPC를 분리하는 구조를 설명했다.
+| 계층 | 배치 | 용도 |
+| --- | --- | --- |
+| Public subnet | 2개 AZ | Internet Gateway, 단일 NAT Gateway, ALB |
+| Private App subnet | 2개 AZ | ECS Fargate Backend, Redis subnet group, Lambda notifier |
+| Private Data subnet | 2개 AZ | RDS PostgreSQL subnet group |
 
-### 변경 이유
+NAT Gateway는 비용 절감을 위해 첫 번째 public subnet 1곳에만 배치한다. 모든 private subnet은 같은 private route table에서 이 단일 NAT를 기본 경로로 사용한다.
 
-멘토링에서는 VPC 분리가 기술적 정답이 아니라 고객 요구사항에 따른 선택이라는 피드백이 있었다. 사용자 역할, 접근 권한, 보안 감사, 개인정보 보호 요구가 분리되는 경우에 설득력이 커진다.
-
-### 보강 방향
-
-기존 분리 구조는 유지하되, 1개 VPC 안에서 subnet/security group/IAM으로 나눌 수 있는 경우와 별도 VPC가 타당한 경우를 함께 설명한다.
+S3와 DynamoDB는 Gateway VPC Endpoint가 있어 ECS/Lambda의 S3/DynamoDB 접근이 NAT를 거치지 않는다. Secrets Manager, Cognito 등 다른 AWS API 호출은 NAT 경로를 사용할 수 있다.
 
 ---
 
-## 🏗️ 목표 구조
+## 사용자 접근 경로
 
-```
-관리자 브라우저
-    │  HTTPS
-    ▼
-Route53 (DNS)
-    │
-    ▼
-Application Load Balancer (ALB)
-    │
-    ▼
-AWS WAF (웹 방화벽)
-    │
-    ▼
-인증 계층 (Cognito / 사내 IdP)
-    │
-    ▼
-Dashboard Web / API 서버
-    │
-    ├──▶ S3 processed/   (read-only IAM)
-    └──▶ latest status store (read-only IAM)
-         latest object/table
+### Web SPA
+
+```text
+dashboard.aegis-pi.cloud
+  -> Route53 alias
+  -> CloudFront
+  -> S3 Web bucket
 ```
 
----
+Dashboard Web은 Vite/React 정적 SPA로 S3 Web bucket에 배포되고 CloudFront OAC로만 읽힌다. S3 bucket public access는 차단된다.
 
-## 🚫 명시적 금지 경로
+### Backend API
 
-Dashboard VPC에서 아래 경로는 설계상 허용하지 않는다.
-
-| 금지 경로 | 이유 |
-|---|---|
-| Dashboard → Control / Management VPC 내부 서비스 직접 호출 | 네트워크 분리 원칙 위반 |
-| Dashboard → EKS Admin API | 배포 파이프라인 접근 차단 |
-| Dashboard → ArgoCD Admin API | GitOps 제어망 분리 |
-| Dashboard → Spoke K3s API | 엣지 제어망 분리 |
-| Dashboard → S3 raw/ 버킷 전체 접근 | 원시 데이터 노출 방지 |
-
----
-
-## 🔒 보안 요구사항 & 설계 대응
-
-| 보안 요구 | 설계 대응 |
-|---|---|
-| 역할 기반 접근 분리 | 관제 사용자는 Dashboard, 운영자는 Control / Management 경로 사용 |
-| 고객 망 분리 요구 대응 | Data / Dashboard VPC와 Control / Management VPC를 독립 경계로 설계 |
-| 관리자 대시보드 외부 접근 제어 | Route53 + ALB + WAF + Cognito/Auth |
-| Control / Management 계층 private 유지 | Control / Management VPC 내부 서비스에 대시보드용 ingress 없음 |
-| 침해 범위 최소화 | Dashboard VPC는 조회 전용 권한만 보유 |
-| VPC 간 lateral movement 방지 | VPC Peering / TGW 없음 |
-| 최소 권한 | Dashboard API IAM: processed prefix + latest table read-only |
-| 감사 가능성 | ALB / WAF / CloudTrail / VPC Flow Logs 영역별 분리 |
-| 운영자 접근과 제어망 분리 | 사람은 Dashboard, 배포·운영은 Tailscale/ArgoCD |
-
----
-
-## 📦 데이터 저장소 역할 분리
-
-Dashboard VPC는 아래 두 저장소만 read-only로 접근한다.
-
-| 저장소 | 역할 | Dashboard 접근 |
-|---|---|---|
-| **S3 raw/** | IoT Core 원시 데이터 | ❌ 접근 없음 |
-| **S3 processed/** | Risk Engine 처리 결과 | ✅ read-only |
-| **latest status store** | 공장별 최신 위험 상태 | ✅ read-only |
-
-```
-S3 processed/factory-a/  ──▶  대시보드 상세 조회, 이력 drill-down
-latest status store      ──▶  공장별 현재 위험 카드 (실시간 갱신)
+```text
+api.aegis-pi.cloud
+  -> Route53 alias
+  -> Internet-facing ALB HTTPS
+  -> Target Group HTTP :8000
+  -> ECS Fargate FastAPI task
 ```
 
----
+ALB는 public subnet에 있고 ECS task는 private-app subnet에 있으며 public IP를 받지 않는다. Target Group health check는 `/healthz`를 사용한다.
 
-## 🔑 IAM 권한 설계
+### WAF 상태
 
-Dashboard API 서버의 IAM Role은 아래 권한만 갖는다.
-
-```json
-{
-  "Effect": "Allow",
-  "Action": [
-    "s3:GetObject",
-    "s3:ListBucket"
-  ],
-  "Resource": [
-    "arn:aws:s3:::aegis-bucket-data/processed/*",
-    "arn:aws:s3:::aegis-bucket-data/latest/*"
-  ]
-}
-```
-
-> Control / Management VPC의 EKS, ArgoCD, Spoke K3s API, S3 raw/ 에 대한 권한은 포함되지 않는다.
+현재 확인한 `data-dashboard`, `data-dashboard-permanent`, `data-dashboard-dns` Terraform root에는 `aws_wafv2*` 리소스가 없다. 따라서 WAF는 현재 구현으로 단정하지 않고 선택/계획 항목으로 분류한다.
 
 ---
 
-## 🔗 Tailscale 제어망과의 관계
+## 인증과 권한
 
-| 접근 대상 | 수단 |
-|---|---|
-| 관리자 관제 화면 | Dashboard VPC (공개 인증 경로) |
-| Hub ArgoCD, Grafana | Tailscale + Admin UI HTTPS |
-| factory-a 운영 접근 | Tailscale (운영자 PC → factory-a-master) |
-| Spoke K3s API | Tailscale (Hub → Spoke) |
+인증은 Cognito Hosted UI와 FastAPI 앱 레벨 JWT 검증으로 처리한다.
 
-Dashboard VPC는 Tailscale 연결 없이 인터넷에서 인증을 통해 접근하고,  
-Tailscale은 개발자·운영자의 제어망으로만 사용된다.
+1. 브라우저가 Cognito OIDC/PKCE 로그인으로 토큰을 받는다.
+2. REST API는 `Authorization: Bearer <token>` 헤더를 보낸다.
+3. WebSocket은 브라우저 제약 때문에 `?token=<JWT>` query parameter를 사용한다.
+4. Backend는 JWKS를 캐시해 JWT 서명, 만료, audience를 검증한다.
+5. Cognito `sub`를 RDS `app_user`에 매핑하고 `user_factory_access`로 공장별 접근을 강제한다.
+
+RBAC 상세 모델은 별도 RBAC 문서를 source of truth로 두고, 이 문서에서는 인프라 의존성과 경계만 다룬다.
 
 ---
 
-> **관련 문서**
-> - [🔀 제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [🏛️ ADR — Dashboard VPC 독립 설계](adr-dashboard-vpc)
-> - [👤 사용자 플로우](dashboard-user-flow)
+## 저장소 의존성
+
+| 저장소 | 위치 | Backend 사용 |
+| --- | --- | --- |
+| DynamoDB `AEGIS-DynamoDB-FactoryStatus` | 기존 공식 hot store | `LATEST`, `HISTORY#STATE#`, `GRAPH#5M#`, `CLOUD#infra` read |
+| S3 `aegis-bucket-data` | shared data bucket | `reports/daily/` list/get, processed data read 권한 |
+| RDS PostgreSQL 16 | private-data subnet, Single-AZ | 사용자, 공장, 권한, audit metadata |
+| ElastiCache Redis 7.1 | private-app subnet, single node | Pub/Sub subscribe, cache 용도 |
+| DynamoDB `aegis-daily-report` | permanent root | 영구 report table, 현재 Backend report 조회는 S3 기반 |
+
+RDS는 `db.t4g.micro`, gp3 20GiB, `multi_az=false`, `publicly_accessible=false`다. Redis는 `cache.t4g.micro`, `num_cache_clusters=1`, TLS in-transit, AUTH token, `automatic_failover_enabled=false`, `multi_az_enabled=false`다.
+
+---
+
+## Security Group 기준
+
+| SG | Ingress | Egress/목적 |
+| --- | --- | --- |
+| ALB | 인터넷 CIDR에서 80/443 | ECS task 8000 |
+| ECS | ALB SG에서 8000 | DynamoDB/S3 endpoint, RDS, Redis, AWS API |
+| RDS | ECS SG와 Lambda notifier SG에서 5432 | PostgreSQL metadata |
+| Redis | ECS SG와 Lambda notifier SG에서 6379 | Pub/Sub/cache |
+| Lambda notifier | 직접 ingress 없음 | Redis, Secrets Manager, DynamoDB Streams |
+
+Dashboard VPC에서 Control/Management VPC로 향하는 peering, TGW, private API 경로는 현재 구조에 없다.
+
+---
+
+## 초기 서버리스 Dashboard API 초안 상태
+
+초기 ADR/초안의 서버리스 Dashboard API 경로는 superseded다. 현재 Dashboard API 런타임은 ALB + ECS Fargate + FastAPI다. 단, DataProcessor, notifier, snapshot presigner처럼 event-driven Lambda와 snapshot presigner HTTP API는 별도 용도로 유지된다.
+
+유효하게 남는 Lambda 역할은 Dashboard API가 아니라 DynamoDB Streams를 Redis Pub/Sub로 전달하는 notifier다.
+
+---
+
+## 준실시간 관제와 실시간 제어의 차이
+
+| 구분 | Dashboard 준실시간 관제 | Control/Management 실시간 제어 |
+| --- | --- | --- |
+| 목적 | 상태 조회, 위험 추세 확인, 리포트 조회 | 배포, 복구, edge node 제어 |
+| 데이터 | DynamoDB/S3/RDS/Redis read model | Kubernetes, ArgoCD, Tailscale, 운영 API |
+| 지연 허용 | 초 단위 반영 지연 허용 | 명령 경로의 즉시성/정합성 중요 |
+| 권한 | 관제 사용자/RBAC | 운영자/제어망 권한 |
+| 실패 모드 | 화면 stale, REST fallback | 제어 실패, 배포 실패 |
+
+Dashboard에서 상태 변경 버튼이나 자동 조치가 보이더라도 현재 Backend는 관리 plane API를 직접 호출하지 않는다. 제어성 작업은 별도 운영 경로로 분리한다.
+
+---
+
+> 관련 문서
+> - [Dashboard Backend 컴포넌트](component-dashboard-backend)
+> - [Dashboard 실시간 갱신 구조](architecture-realtime-update)
+> - [관제 화면 데이터 모델](dashboard-data-model)

@@ -1,79 +1,129 @@
-# 🧱 기술 스택
+# 기술 스택
 
-> Aegis-Pi를 구성하는 기술을 레이어별로 정리한다. 각 기술의 선택 이유와 현재 구축 상태를 함께 기술한다.
+기준일: 2026-06-09
+구현 기준: `/home/vicbear/Aegis-merge/merge`
 
----
+이 문서는 현재 active 기술과 retired/planned 항목을 분리한다. 과거 Hub 중심
+Prometheus Agent/AMP 구성, 독립 Risk Normalizer/Risk Score Engine 서비스, 서버리스
+Dashboard API 초안은 현재 기본 구조로 보지 않는다.
 
-## 📋 레이어별 기술 표
+## 상태 기준
 
-### 엣지 (Spoke)
+| 상태 | 의미 |
+| --- | --- |
+| active | 현재 코드, Terraform, Helm chart, 운영 절차의 기본 경로 |
+| retired | 과거 구현·검증 이력이 있으나 현재 기본 구성에서 제거되었거나 재설치하지 않는 항목 |
+| planned | 후속 보강 또는 선택 구성. 현재 구현으로 표현하지 않음 |
+| reference | 원본 저장소나 설계 입력으로만 남은 참조 항목 |
 
-| 기술 | 역할 | 선택 이유 | 상태 |
-|---|---|---|---|
-| K3s | 엣지 컨테이너 런타임 | factory-a 3-node 기준선 검증 완료, ArgoCD/Longhorn 정합성 | ✅ 완료 |
-| Helm | 워크로드 패키징 | 공장별 values.yaml 분리로 멀티 Spoke 설정 관리 | 🔄 M3 |
-| ArgoCD | GitOps 배포 제어 | factory-a Local ArgoCD는 완료, Hub 중심 ApplicationSet 전환은 M3 이후 | 🔄 전환 |
-| Longhorn | 분산 스토리지 | InfluxDB PVC를 worker1/2에 복제, failover 후 데이터 유지 | ✅ 완료 |
-| InfluxDB | 시계열 데이터 저장 | 센서·AI·소리 결과를 measurement 단위로 저장 | ✅ 완료 |
-| Grafana | 로컬 관측 시각화 | InfluxDB + Prometheus 동시 datasource, 로컬 관제 기준선 | ✅ 완료 |
-| Prometheus | 노드 메트릭 수집 | Node Exporter Full(ID 1860) 표준 대시보드 재사용 | ✅ 완료 |
-| Edge Agent | 표준 스키마 변환 및 IoT Core 송신 | 기존 워크로드를 대체하지 않고 클라우드 송신 역할만 분리 | ⏳ 후속 |
+## Edge
 
-### 클라우드 (Hub)
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| K3s | active | Factory A/B/C Spoke 런타임 | Factory A는 Raspberry Pi 3-node, B/C는 VM testbed |
+| Helm chart `aegis-spoke` | active | 공장별 workload packaging | `merge/charts/aegis-spoke`, `merge/envs/factory-*` |
+| Hub ArgoCD + Tailscale | active | Hub에서 Factory K3s API로 GitOps sync | Factory API는 Tailscale 경유 |
+| Longhorn | active for Factory A | Factory A InfluxDB/outbox PVC 기준선 | failover/failback 운영 이력 있음 |
+| InfluxDB | active for Factory A | 센서, AI, sound, Kubernetes 상태 원천 | `factory-a-log-adapter` 입력 |
+| `factory-a-log-adapter` | active | Factory A 원천 상태를 canonical JSON으로 변환 | `merge/apps/factory-a-log-adapter` |
+| VM dummy generator | active for Factory B/C | testbed canonical JSON 생성 | 실제 공장 데이터가 아니라 synthetic 데이터 |
+| `edge-iot-publisher` | active | outbox JSON을 AWS IoT Core MQTT로 송신 | Factory A PVC, Factory B/C hostPath |
+| `snapshot-uploader` | active for Factory A | presigned URL로 image binary를 S3에 직접 업로드 | IoT에는 metadata event만 송신 |
+| `edge-agent` | reference | 통합 전/후속 개념 설명 | 현재 표준 송신 경로는 adapter/publisher 분리 |
 
-| 기술 | 역할 | 선택 이유 | 상태 |
-|---|---|---|---|
-| AWS EKS | Hub 컨테이너 런타임 | Spoke K3s와 일관된 Kubernetes API, IRSA/OIDC 지원 | ✅ 완료 |
-| ArgoCD (Hub) | 멀티 Spoke 배포 제어 | factory-a cluster 등록과 smoke sync 검증 완료, ApplicationSet은 M3 대상 | 🔄 진행 |
-| AWS IoT Core | 클라우드 수신 진입점 | 인증서 기반 디바이스 인증, IoT Rule → S3 라우팅 기본 제공 | ✅ 완료 |
-| Amazon S3 | 원본·처리 데이터 저장 | raw 원본 보존으로 계산 로직 변경 시 재처리 가능 | ✅ 완료 |
-| AMP | 중앙 메트릭 저장 | Prometheus Agent remote_write 수신, IRSA 기반 권한 | ✅ 완료 |
-| Grafana (Hub) | Hub 관측 시각화 | AMP datasource SigV4 인증, Admin UI HTTPS 통합 | ✅ 완료 |
-| Risk Normalizer | S3 raw → 정규화 | Risk Score Engine 입력 포맷 분리로 수집·계산 책임 분리 | ⏳ M4 |
-| Risk Score Engine | 공장별 위험도 계산 | Data / Dashboard VPC 처리 영역에서 latest status를 갱신 | ⏳ M6 |
-| Pipeline Status Aggregator | 파이프라인 상태 집계 | 데이터 미수신과 이상 데이터를 분리 판정 | ⏳ 후속 |
-| Data / Dashboard VPC | 관리자 관제 접근 | Control / Management VPC와 네트워크 비연결, Route53/ALB/WAF/Auth 뒤에 제공 | ⏳ 후속 |
+## Control
 
-### 네트워크
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| Terraform | active | AWS 인프라 source of truth | `merge/infra/*`, AWS provider `~> 6.0` |
+| AWS EKS Hub | active | Control/Management VPC의 Hub Kubernetes | `merge/infra/hub` |
+| Hub ArgoCD | active | Factory Spoke sync와 app 상태 확인 | Tailscale 등록 cluster 사용 |
+| Tailscale | active | Hub-Spoke private control path | 공인 IP 없이 K3s API 접근 |
+| AWS Load Balancer Controller | active | Hub Admin UI ingress/ALB | Hub rebuild 이력 있음 |
+| GitHub Actions | active/planned split | image build, ECR push, manifest update 경로 | 워크플로 repo/role 가정은 후속 재확인 필요 |
+| S3 backend + native lockfile | active | Terraform state 저장과 잠금 | backend/state ownership 확인 후 조작 |
+| Hub risk-normalizer Pod | retired | 과거 Hub 기반 risk 계산 구상 | 현재 계산은 DataProcessor Lambda 내부 |
 
-| 기술 | 역할 | 선택 이유 | 상태 |
-|---|---|---|---|
-| Tailscale | Hub-Spoke 메시 VPN | 공인 IP 없이 사설망 연결, tag 기반 ACL로 접근 제어 | ✅ M2 완료 |
-| Route53 / ACM | Admin UI 도메인·인증서 | HTTPS 관리자 UI를 공개 접근 가능하게 제공 | ✅ 완료 |
-| ALB (AWS Load Balancer Controller) | 클러스터 외부 노출 | EKS Ingress를 공유 Public ALB로 통합, 서브넷 자동 탐색 | ✅ 완료 |
-| WAF | 관리자 관제 접근 보호 | Dashboard VPC 공개 엔드포인트 앞단에 적용 예정 | ⏳ 후속 |
+## Data
 
-### 인프라 자동화
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| AWS IoT Core | active | Factory MQTT 수신 진입점 | factory별 topic rule |
+| S3 `raw/` | active | IoT 원본 보존 | IoT Rule S3 action |
+| Lambda DataProcessor | active | canonical JSON 정규화, Safety Score, read model 갱신 | `merge/apps/data-processor` |
+| DynamoDB FactoryStatus | active | `LATEST`, `HISTORY#STATE`, `GRAPH#5M`, `CLOUD#infra`, `ALERT#` | foundation table |
+| S3 `processed/` | active | source별 처리 결과와 state snapshot | report/dashboard/alert 입력 |
+| `DataProcessorRefresh1m` | active | 입력 중단 factory freshness 갱신 | EventBridge schedule |
+| `GraphAggregator5m` | active | 5분 graph bucket 생성 | `GRAPH#5M`, S3 `processed_agg/` |
+| CloudInfra Fast Collector | active | ECS/ALB/RDS/Redis/CloudFront/DLQ 등 빠른 상태 수집 | 1분 주기 Lambda |
+| CloudInfra Slow Collector | active | EKS, NAT, OpenSearch, S3 freshness 등 느린 상태 수집 | 5분 주기 Lambda |
+| RiskAlertDispatcher | active | processed snapshot 기반 Slack alert, dedupe, cooldown | notifier와 별도 Lambda |
+| SnapshotPresigner | active | image snapshot presigned PUT URL 발급 | HTTP API + Lambda |
+| Risk Normalizer | active as module | IoT payload 정규화 모듈 | 독립 서비스가 아님 |
+| Risk Score Engine | active as module | Safety Score 계산 모듈 | `processor/risk.py`, 독립 서비스가 아님 |
+| Pipeline Status Aggregator | active as module | freshness와 pipeline status 계산 | DataProcessor 내부 모듈 |
 
-| 기술 | 역할 | 선택 이유 | 상태 |
-|---|---|---|---|
-| Terraform | AWS 인프라 source of truth | VPC·EKS·IAM·S3·IoT 생명주기 선언적 관리 | ✅ 완료 |
-| Ansible | bootstrap·설정 자동화 | kubeconfig 갱신, namespace, Helm 설치 등 절차 기반 작업 | ✅ 완료 |
-| GitHub Actions | CI 파이프라인 | 이미지 빌드·ECR push·manifest update에 집중 | ⏳ 후속 |
-| ECR | 컨테이너 이미지 저장 | Hub와 Spoke가 공통 이미지를 사용하는 CI/CD 기준점 | ⏳ 후속 |
+## Dashboard
 
-### 관측
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| React 18 + Vite 6 | active | Dashboard SPA | `merge/apps/dashboard-web/package.json` |
+| TypeScript 5.6, Vitest, ESLint | active | frontend build/test/lint toolchain | `node_modules` 설치 후 재검증 필요 |
+| CloudFront + S3 | active | SPA 정적 배포 | permanent stack과 DNS stack 분리 |
+| Cognito Hosted UI | active | OIDC Authorization Code + PKCE | JWT 검증과 RDS RBAC 병행 |
+| ALB + ECS Fargate | active | Dashboard Backend 실행 경로 | 1 vCPU/2 GiB 기본 task |
+| FastAPI + Uvicorn | active | REST API와 WebSocket endpoint | `merge/apps/dashboard-backend` |
+| DynamoDB/S3 read-only access | active | factory, graph, cloud infra, report 조회 | backend task role |
+| RDS PostgreSQL | active | 사용자, 공장, 권한 metadata | 단일 DB instance, 2AZ subnet group, `multi_az=false` |
+| ElastiCache Redis | active | notifier/backend Pub/Sub | TLS, AUTH token, single shard |
+| Lambda notifier | active | DynamoDB Streams를 Redis Pub/Sub로 전달 | Dashboard WebSocket push용, alert dispatcher와 별도 |
+| 서버리스 Dashboard API 초안 | retired | 초기 Dashboard API 초안 | 현재 API 런타임은 ALB + ECS Fargate + FastAPI |
+| WAF | planned | 공개 endpoint 보안 강화 후보 | 현재 Terraform 리소스 미확인 |
 
-| 기술 | 역할 | 선택 이유 | 상태 |
-|---|---|---|---|
-| Prometheus Agent | 메트릭 수집·원격 송신 | 전체 스크랩 없이 remote_write만으로 AMP에 전달 | ✅ 완료 |
-| Node Exporter | 노드 상태 수집 | 표준 대시보드(1860) 재사용으로 구축 비용 최소화 | ✅ 완료 |
+## Reporting
 
----
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| EventBridge Scheduler | active | 매일 00:30 KST 기준 report workflow 시작 | UTC cron `30 15 * * ? *` |
+| Step Functions | active | factory/cloud_infra report orchestration | target별 Map 처리 |
+| Reporting Lambdas 7개 | active | window 준비, 시간별 집계, 일별 병합, Bedrock 생성 | `merge/infra/reporting/locals.tf` |
+| Bedrock Claude 3 Sonnet | active default | report 초안 생성 | 기본 model ID `anthropic.claude-3-sonnet-20240229-v1:0` |
+| S3 `reports/daily/` | active | Markdown/metadata/context/report 산출물 저장 | Dashboard 조회 및 DOCX export 입력 |
+| DOCX export | active | Dashboard에서 보고서 다운로드 | `docx` frontend dependency |
+| 단일 report generator Lambda | retired | 초기 단순 구조 표현 | 현재는 Step Functions + 7 Lambda |
 
-## 🗂️ 기술 선택 원칙
+## Delivery
 
-Aegis-Pi는 세 가지 원칙으로 기술을 선택한다.
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| ECR | active | backend/edge image 저장소 | build script와 workflow 대상 |
+| Docker | active | app image build | dashboard-backend, edge apps |
+| Build/Destroy scripts | active | 보호 리소스 보존형 운영 절차 | `merge/scripts/build`, `merge/scripts/destroy` |
+| `terraform fmt -check` | active verification | Phase 8 기준 주요 root 통과 | validate는 환경 이슈로 재확인 필요 |
+| AWS/K3s smoke test | planned verification | end-to-end 동작 확인 | state ownership 확인 후 실행 |
 
-**기준선 연속성**: factory-a에서 이미 검증된 K3s·ArgoCD·Longhorn 기준선을 유지하고 위에 쌓는다. 검증된 failover/failback 설계를 재사용한다.
+## Observability
 
-**책임 경계 분리**: Terraform = 인프라, Ansible = bootstrap·설정, GitHub Actions = CI, GitHub+ArgoCD = CD. 각 도구가 고유한 역할에 집중한다.
+| 기술 | 상태 | 현재 역할 | 기준 |
+| --- | --- | --- | --- |
+| Hub Grafana | active | Hub/Admin UI 관측 화면 | AMP datasource는 retired 이력 |
+| Local Grafana | active for Factory A | Factory A local InfluxDB/Prometheus 시각화 | edge baseline |
+| CloudWatch Logs/Metrics | active | Lambda, ECS, ALB, RDS, Redis, scheduler 관측 | CloudInfra collector 입력 |
+| CloudInfra read model | active | Dashboard Cloud Infra 화면과 alert 입력 | DynamoDB/S3 processed |
+| Slack webhook alert | active optional | RiskAlertDispatcher scope별 알림 전송 | Secrets Manager/SSM value는 문서화하지 않음 |
+| AMP | retired | 과거 중앙 메트릭 저장 검증 | 비용 최적화 후 active 기본 구성 제외 |
+| Hub Prometheus Agent | retired | 과거 AMP remote_write 송신 | 재설치하지 않는 cleanup 대상 |
 
-**단순한 데이터 계약**: Control / Management VPC와 Data / Dashboard VPC 사이에 VPC Peering을 두지 않는다. S3 processed/latest와 latest status store를 read-only IAM으로 조회하는 단방향 계약을 유지한다.
+## Runtime/Configuration 경계
 
----
+`configs/runtime/runtime-config.yaml`은 통합본 `merge/`에는 존재하지 않는다. 원본
+`Aegis-pi/`와 `dashboard_vpc/`에 남은 참조 설정이며, 현재 Lambda DataProcessor는 이
+YAML을 읽지 않고 Terraform 환경변수와 코드 상수로 동작한다. 자세한 내용은
+[런타임 설정](reference-runtime-config.md)을 따른다.
 
-> **관련 문서**
-> - [🏗️ 시스템 아키텍처](architecture-system)
-> - [🔀 제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [⚙️ Edge Agent](component-edge-agent)
+## 관련 문서
+
+- [시스템 아키텍처](architecture-system.md)
+- [현재 구현 상태](project-current-status.md)
+- [런타임 설정](reference-runtime-config.md)
+- [Safety Score 모델](concept-risk-score.md)

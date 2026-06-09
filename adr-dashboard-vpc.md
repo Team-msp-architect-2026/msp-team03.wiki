@@ -1,54 +1,65 @@
-# 🏛️ ADR — Dashboard VPC 독립 설계
+# ADR - Dashboard VPC 독립 설계
 
-> 사용자 대시보드를 제어 평면과 네트워크로 직접 연결하지 않는 결정 기록이다.
+| 메타데이터 | 값 |
+| --- | --- |
+| 상태 | accepted, runtime 일부는 후속 결정으로 변경 |
+| 결정일 | 2026-05-09 (VPC 분리 기준 문서화일) |
+| 현재 유효 여부 | VPC/제어망 분리는 유효. 서버리스 Dashboard API 초안은 superseded |
+| Superseded 관계 | Dashboard API runtime은 2026-05-15 ADR 0007 초안 후 2026-05-18 ADR 0012 ECS Fargate로 대체 |
+| 구현 근거 | `merge/infra/data-dashboard/`, `data-dashboard-permanent/`, `data-dashboard-dns/`, FastAPI Backend |
+| 검증 근거 | Dashboard Web/API 배포, `/healthz`, ECS rollout과 Backend/Web test 기록 |
 
----
-
-## 결정
-
-사용자 관제 화면은 **1번 Data / Dashboard VPC**에서 제공하고, **2번 Control / Management VPC**와 직접 네트워크 연결하지 않는다.
-
-Dashboard API는 Spoke K3s, Hub ArgoCD, EKS API, Tailscale 관리망을 직접 호출하지 않는다. 조회 대상은 S3 processed/latest와 latest status store로 제한한다.
-
----
-
-## 배경
-
-대시보드는 외부 사용자가 접근하는 가장 넓은 표면이다. 이 영역이 ArgoCD, EKS API, Tailscale 제어망과 직접 연결되면 대시보드 침해가 배포 권한 침해로 이어질 수 있다.
-
-따라서 사용자 UI는 데이터 평면의 처리 결과만 읽고, 배포/운영 제어망과 분리한다.
+> Wiki ADR 파일명은 유지한다. `0007`, `0012` 등 번호 충돌 가능성은 `merge/docs/merge/adr-conflicts.md`의 파일명별 이력으로 식별한다.
 
 ---
 
-## 금지 경로
+## 유지되는 결정
 
-| 금지 경로 | 이유 |
-|---|---|
-| Dashboard → ArgoCD Admin API | 배포 권한 분리 |
-| Dashboard → EKS API | 제어 평면 보호 |
-| Dashboard → Spoke K3s API | 엣지 제어망 분리 |
-| Dashboard → Tailscale 관리망 | 운영자 접근 경로 분리 |
-| Dashboard → S3 raw 전체 | 원시 데이터 노출 축소 |
+사용자 관제 화면은 1번 Data/Dashboard VPC와 전용 public edge에서 제공하며 2번 Control/Management VPC와 직접 네트워크 연결하지 않는다.
+
+- VPC Peering/TGW 없음
+- Dashboard에서 Hub EKS, ArgoCD, Spoke K3s, Tailscale 관리 API 호출 금지
+- Factory/Cloud 상태는 DynamoDB/S3 read model로 조회
+- 제어 작업은 별도 운영자 경로에서 수행
 
 ---
 
-## 결과
+## Runtime 결정의 변화
+
+### 2026-05-15 초안
+
+ADR 0007은 적은 트래픽과 비용을 근거로 Dashboard API를 VPC 밖 서버리스 경로로 두었다. 이 결정 중 **IoT Rule DataProcessor Lambda**는 현재도 유효하다.
+
+### 2026-05-18 현재 결정
+
+WebSocket, RDS/Redis connection pool, 다중 저장소 조합 요구가 Phase 1에 포함되면서 Dashboard API 부분은 ADR 0012가 supersede했다.
 
 ```text
-Route53
-  → ALB
-  → WAF / Auth
-  → Dashboard Web/API
-  → S3 processed/latest 또는 latest status store
+변경 전 초안
+  SPA -> serverless Dashboard API
+
+현재
+  CloudFront/S3 SPA
+  -> Cognito
+  -> ALB
+  -> ECS Fargate FastAPI
+      -> DynamoDB/S3/RDS/Redis
 ```
 
-- Dashboard API IAM 권한은 조회 전용으로 제한한다.
-- Control / Management VPC와 Data / Dashboard VPC 사이에 VPC Peering/TGW를 두지 않는다.
-- 운영자는 제어 작업을 ArgoCD/Tailscale 경로에서 수행하고, 일반 관제 사용자는 Dashboard 경로만 사용한다.
+Lambda가 모두 폐기된 것은 아니다. DataProcessor, notifier, snapshot presigner 등 event-driven Lambda는 유지되며, snapshot presigner HTTP API는 Dashboard API와 다른 용도다.
 
 ---
 
-> **관련 문서**
-> - [Dashboard VPC 설계](architecture-dashboard-vpc)
-> - [관제 화면 데이터 모델](dashboard-data-model)
-> - [사용자 플로우](dashboard-user-flow)
+## 현재 결과
+
+| 영역 | 현재 구현 |
+| --- | --- |
+| Web | private S3 + CloudFront SPA |
+| Auth | Cognito OIDC/PKCE, Backend JWT 검증 |
+| API | public ALB -> private ECS Fargate FastAPI |
+| Realtime | DynamoDB Streams -> notifier Lambda -> Redis -> WebSocket |
+| Metadata | RDS PostgreSQL |
+| Factory/Cloud state | Foundation 소유 FactoryStatus DynamoDB read |
+| Reports | S3 `reports/daily/` read |
+
+현재 Terraform에는 WAF resource가 없으므로 WAF를 구현 완료 상태로 단정하지 않는다. RDS와 Redis는 Single-AZ/single-node이며 Dashboard 계층 전체의 HA를 보장하지 않는다.

@@ -1,43 +1,65 @@
-# ⚙️ 컴포넌트 — Factory-A Log Adapter
+# 컴포넌트 - Factory-A Log Adapter
 
-> factory-a의 InfluxDB 및 Kubernetes API 데이터를 canonical JSON으로 변환해 로컬 outbox에 저장하는 컴포넌트다.
-
----
-
-## 🎯 역할
-
-```
-InfluxDB (센서/AI/소리 결과)
-Kubernetes API (노드/Pod/장치 상태)
-  → factory-a-log-adapter   ← 이 컴포넌트
-  → canonical JSON 생성
-  → /var/lib/aegis/outbox/{message_id}.json
-  → edge-iot-publisher가 pickup → IoT Core
-```
-
-factory-a-log-adapter는 Aegis-Pi 데이터 플레인의 첫 번째 단계다. 실제 물리 장치에서 데이터를 수집하지 않고, InfluxDB와 Kubernetes API라는 이미 존재하는 인터페이스를 통해 데이터를 집약한다.
+> `factory-a-log-adapter`는 Factory A의 Safe-Edge 결과와 K3s 상태를 canonical JSON으로 변환해 local outbox에 저장하는 컴포넌트다. IoT Core publish는 하지 않는다.
 
 ---
 
-## 📥 입력
+## 책임
 
-| 소스 | 방식 | 수집 데이터 |
+```text
+InfluxDB safe_edge_db
+  environment_data / ai_detection / acoustic_detection
+
+K3s API / kubectl fallback
+  nodes / pods
+
+Prometheus
+  node CPU / memory / disk metrics
+
+factory-a-log-adapter
+  -> factory_state / infra_state JSON
+  -> /var/lib/aegis/outbox/{message_id}.json
+
+edge-iot-publisher
+  -> MQTT publish
+```
+
+adapter는 물리 장치에 직접 접근하지 않는다. BME280, camera, microphone을 사용하는 기존 Safe-Edge workload가 InfluxDB에 결과를 쓰고, adapter는 그 결과와 cluster 상태를 읽어 공통 계약으로 맞춘다.
+
+---
+
+## 입력
+
+| 입력 | 기본 endpoint | 사용 데이터 |
 |---|---|---|
-| InfluxDB `safe_edge_db` | HTTP query | temperature, humidity, pressure (최근 3초 평균), AI fire/fall/bend score, acoustic_detection |
-| Kubernetes API | HTTPS (kubeconfig) | 노드 Ready 상태, CPU/메모리/디스크, Pod 상태, Deployment, restart count |
+| InfluxDB | `http://influxdb-svc.monitoring.svc.cluster.local:8086` | 온도, 습도, 기압, AI fire/fall/bend, acoustic event |
+| Prometheus | `http://prometheus-svc.monitoring.svc.cluster.local:9090` | node CPU/memory/disk 사용률 |
+| Kubernetes API | in-cluster service account, 실패 시 `kubectl` | node ready, pod phase, restart count, placement |
 
-직접 `/dev/i2c-1`, 카메라, 마이크에 접근하지 않는다. 기존 워크로드(bme280-sensor, safe-edge-integrated-ai, safe-edge-audio)가 InfluxDB에 결과를 쓰면, adapter는 그것을 읽는다.
+기본 workload 목록:
+
+```text
+monitoring/bme280-sensor
+ai-apps/safe-edge-integrated-ai
+ai-apps/safe-edge-audio
+monitoring/influxdb
+monitoring/prometheus
+monitoring/grafana
+```
 
 ---
 
-## 📤 출력
+## 출력 - factory_state
 
-### factory_state (3초 주기)
-
-Risk Score 계산용 데이터. 최근 3초 window의 평균값을 보낸다.
+기본 3초 주기로 최근 window를 집계한다.
 
 ```json
 {
+  "schema_version": "0.1.0",
+  "factory_id": "factory-a",
+  "node_id": "worker2",
+  "environment_type": "physical-rpi",
+  "input_module_type": "sensor",
   "source_type": "factory_state",
   "payload": {
     "aggregation_window_seconds": 3,
@@ -58,60 +80,114 @@ Risk Score 계산용 데이터. 최근 3초 window의 평균값을 보낸다.
 }
 ```
 
-### infra_state (20초 주기)
+`abnormal_sound` 기준:
 
-클러스터·노드·워크로드·장치·heartbeat 상태.
+| 조건 | 값 |
+|---|---|
+| acoustic 샘플 없음 또는 `sum(is_danger) == 0` | `none` |
+| 위험 감지 + `event_type` 있음 | 대표 `event_type` |
+| 위험 감지 + label 없음 | `abnormal_sound` |
+
+---
+
+## 출력 - infra_state
+
+기본 20초 주기로 cluster 상태를 만든다.
 
 ```json
 {
   "source_type": "infra_state",
+  "node_id": "cluster",
   "payload": {
-    "heartbeat": { "agent_status": "alive", "publish_sequence": 12345 },
-    "cluster": { "cluster_name": "factory-a", "kubernetes_version": "v1.34.6+k3s1" },
-    "nodes": [ { "node_id": "worker2", "ready": true, "cpu_usage_percent": 44.8 } ],
-    "workloads": [ { "name": "safe-edge-integrated-ai", "status": "Running" } ],
-    "devices": { "bme280": { "available": true }, "camera": { "available": true } }
+    "heartbeat": {
+      "agent_status": "alive",
+      "last_spool_write_status": "unknown",
+      "last_spool_write_at": null
+    },
+    "node_summary": {
+      "total": 3,
+      "ready": 3,
+      "not_ready": 0
+    },
+    "nodes": [
+      {
+        "node_id": "worker2",
+        "role": "sensor-ai-audio-preferred",
+        "ready": true,
+        "cpu_usage_percent": 44.8,
+        "memory_usage_percent": 63.0,
+        "disk_usage_percent": 45.5,
+        "network_reachability": "ok"
+      }
+    ],
+    "workloads": [
+      {
+        "namespace": "ai-apps",
+        "name": "safe-edge-integrated-ai",
+        "status": "Running",
+        "ready": true,
+        "restart_count": 0,
+        "node_id": "worker2"
+      }
+    ],
+    "devices": {
+      "bme280": { "available": true, "last_seen_at": "2026-05-14T01:00:00Z" },
+      "camera": { "available": true, "last_seen_at": "2026-05-14T01:00:00Z" },
+      "microphone": { "available": true, "last_seen_at": "2026-05-14T01:00:00Z" }
+    }
   }
 }
 ```
 
 ---
 
-## 🔄 실행 모드
+## Outbox 쓰기
 
-| 옵션 | 동작 |
-|---|---|
-| `--once factory_state` | factory_state 1건 생성 후 종료 |
-| `--once infra_state` | infra_state 1건 생성 후 종료 |
-| `--once all` | 두 타입 각 1건 생성 후 종료 |
-| `--loop` | factory_state 3초, infra_state 20초 주기로 반복 |
-
----
-
-## 📁 Outbox 파일 계약
-
-원자적 쓰기로 outbox에 저장한다.
+adapter는 같은 filesystem 안에서 atomic rename으로 파일을 완성한다.
 
 ```text
-1. outbox/tmp/{message_id}.json.tmp 에 임시 저장
-2. fsync 후 outbox/{message_id}.json 으로 atomic rename
-3. edge-iot-publisher가 .json 파일만 pickup
+/var/lib/aegis/outbox/tmp/{message_id}.*.tmp
+  -> /var/lib/aegis/outbox/{message_id}.json
 ```
+
+중복 `message_id` 파일이 이미 있으면 덮어쓰지 않는다. publish 성공 후 삭제와 validation 실패 quarantine은 `edge-iot-publisher` 책임이다.
 
 ---
 
-## 🗂️ 배포
+## 실행 모드
 
+```bash
+python3 factory_a_log_adapter.py --once factory_state
+python3 factory_a_log_adapter.py --once infra_state
+python3 factory_a_log_adapter.py --once all
+python3 factory_a_log_adapter.py --loop
 ```
-factory-a K3s (ai-apps namespace)
-  → ArgoCD ApplicationSet (Hub ArgoCD)
-  → aegis-spoke Helm chart (factoryALogAdapter.enabled: true)
-  → outbox: Longhorn PVC
-```
+
+Helm 기본 interval:
+
+| 환경변수 | 기본 |
+|---|---:|
+| `AEGIS_FACTORY_STATE_INTERVAL_SECONDS` | 3 |
+| `AEGIS_INFRA_STATE_INTERVAL_SECONDS` | 20 |
+| `AEGIS_FACTORY_STATE_WINDOW_SECONDS` | 3 |
+| `AEGIS_INFLUXDB_FALLBACK_SAMPLE_LIMIT` | 5 |
 
 ---
 
-> **관련 문서**
-> - [⚙️ Edge Agent](component-edge-agent)
-> - [⚙️ Edge IoT Publisher](component-edge-iot-publisher)
-> - [📡 IoT 데이터 계약](architecture-iot-data-contract)
+## 배포
+
+```text
+factory-a K3s ai-apps namespace
+  -> aegis-spoke Helm chart
+  -> factoryALogAdapter.enabled: true
+  -> outbox Longhorn PVC /var/lib/aegis/outbox
+```
+
+Factory B/C에서는 이 컴포넌트를 켜지 않는다.
+
+---
+
+> 관련 문서
+> - [Edge Agent](component-edge-agent)
+> - [Edge IoT Publisher](component-edge-iot-publisher)
+> - [IoT 데이터 계약](architecture-iot-data-contract)

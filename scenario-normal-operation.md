@@ -1,72 +1,165 @@
-# 🟢 평시 운영
+# 평시 운영 시나리오
 
-> 세 factory가 정상 상태일 때 데이터, 배포, 관제 흐름이 어떻게 움직이는지 정리한다.
-
----
-
-## 정상 상태 정의
-
-| 영역 | 정상 기준 |
-|---|---|
-| Spoke | K3s 노드 Ready, 핵심 Pod Running |
-| Edge Agent | heartbeat 정상 송신 |
-| 데이터 수집 | IoT Core 수신 및 S3 raw 적재 지연 정상 |
-| Risk | `safe` 또는 낮은 `warning` 범위 |
-| Dashboard | 공장별 latest status 갱신 |
+> Factory telemetry가 수집되고, read model·Dashboard·알림·일일 보고서로 이어지는 현재 end-to-end 흐름을 시간 순서로 설명한다.
 
 ---
 
-## 데이터 흐름
+## 정상 상태
+
+| 계층 | 정상 기준 |
+| --- | --- |
+| Factory Spoke | K3s 핵심 노드/Pod가 정상이고 edge data-plane이 outbox를 처리한다 |
+| Telemetry | `factory_state`, `infra_state`가 IoT Core로 지속 publish된다 |
+| Data Pipeline | raw/processed 저장과 DynamoDB read model 갱신이 성공한다 |
+| Freshness | `pipeline_status=normal`, 최신 infra age가 60초 이하이다 |
+| Dashboard | Factory, Cloud Infra, 그래프, 최신 이미지와 보고서를 조회할 수 있다 |
+| Alert | 전송 조건이 없고, warning 확인/cooldown 상태가 불필요하게 생성되지 않는다 |
+| Report | 매일 00:30 KST에 전일 Factory/Cloud Infra 보고서가 생성된다 |
+
+Factory B/C는 VM 테스트베드의 synthetic dummy data다. 화면과 알림이 동일한 파이프라인을 사용하더라도 실제 생산 공장 사건으로 해석하지 않는다.
+
+---
+
+## 1. Factory telemetry 생성과 전송
 
 ```text
-factory-a real input
-  → InfluxDB
-  → Edge Agent
-  → IoT Core
-  → S3 raw
-  → Event Processor / Risk Engine
-  → processed/latest
-  → Dashboard
+factory-a
+  Safe-Edge InfluxDB
+  -> factory-a-log-adapter
+  -> Longhorn outbox
+  -> edge-iot-publisher
 
-factory-b/c dummy input
-  → Edge Agent dummy mode
-  → 같은 클라우드 수집 경로
+factory-b/c
+  dummy-data-generator
+  -> hostPath input
+  -> edge-iot-publisher
+
+공통
+  -> MQTT over TLS
+  -> aegis/{factory_id}/{source_type}
+  -> AWS IoT Core
 ```
 
----
+Publisher는 성공한 outbox 파일만 삭제한다. 실패한 파일은 남겨 재시도하므로 일시적인 MQTT/TLS 장애가 바로 데이터 폐기로 이어지지 않는다.
 
-## 운영자가 보는 화면
-
-관제 담당자는 Dashboard 메인 화면에서 공장별 위험 카드를 먼저 확인한다.
-
-| 카드 | 기대 상태 |
-|---|---|
-| factory-a | 실제 센서 기반 최신 상태 |
-| factory-b | stable-lab dummy profile 기반 정상 상태 |
-| factory-c | noisy-vm dummy profile 기반 경계/변동 상태 |
-
-평시에는 이상 시스템 목록이 비어 있거나 낮은 우선순위 이벤트만 표시된다.
-
----
-
-## 배포 흐름
-
-M3 이후 정상 배포는 아래 흐름을 따른다.
+Factory A의 AI 이벤트 이미지는 별도 경로를 사용한다.
 
 ```text
-git push
-  → GitHub Actions build/test
-  → ECR push
-  → values/manifest update
-  → Hub ArgoCD sync
-  → Tailscale 경유 Spoke rollout
+worker2 snapshot hostPath
+  -> snapshot-uploader
+  -> presigned S3 PUT: image_snapshot/
+  -> outbox에 image_snapshot metadata 기록
+  -> edge-iot-publisher
+  -> IoT Core
 ```
 
-GitHub Actions는 운영 클러스터에 직접 apply하지 않는다.
+이미지 binary는 IoT Core를 통과하지 않고 S3 참조 metadata만 publish된다.
+
+---
+
+## 2. Raw, processed, Risk 계산
+
+각 Factory IoT Rule은 한 메시지를 두 경로로 전달한다.
+
+```text
+IoT Core
+  ├─> S3 raw/{factory_id}/{source_type}/...
+  └─> DataProcessor Lambda
+        -> schema 정규화
+        -> Safety Score와 pipeline_status 계산
+        -> DynamoDB LATEST / HISTORY#STATE
+        -> S3 processed/{factory_id}/...
+```
+
+새 메시지가 없어도 EventBridge Scheduler가 1분마다 DataProcessor의 `refresh_pipeline_status`를 실행한다. 이 refresh는 마지막 관측값을 새 데이터처럼 복제하지 않고, 현재 시각 기준 freshness와 Risk만 다시 계산한다.
+
+---
+
+## 3. Read model 갱신
+
+| Read model | 생성 주체 | 평시 용도 |
+| --- | --- | --- |
+| `FACTORY#{id}/LATEST` | DataProcessor | 공장 카드, 최신 Risk, node/workload, 최신 이미지 |
+| `HISTORY#STATE` | DataProcessor/refresh | 1시간 그래프와 상태 전환 |
+| `GRAPH#5M` | GraphAggregator5m | 6/12/24시간 그래프 |
+| `CLOUD#infra/LATEST` | Fast/Slow Collector | Backend, pipeline, EKS, storage 상태 |
+| `HISTORY#FAST/SLOW` | Fast/Slow Collector | Cloud Infra 최근 추이 |
+| `ALERT#` | RiskAlertDispatcher | dedupe, warning 확인, cooldown |
+
+Fast Collector는 1분, Slow Collector는 5분 주기로 cloud-side 상태를 수집한다. Dashboard는 CloudWatch, EKS, Kubernetes API를 직접 조회하지 않고 이 read model을 읽는다.
+
+---
+
+## 4. Dashboard 반영
+
+```text
+브라우저
+  -> CloudFront + private S3 Web SPA
+  -> Cognito 로그인
+  -> ALB HTTPS
+  -> ECS Fargate FastAPI Backend
+      -> DynamoDB LATEST/HISTORY/GRAPH/CLOUD read
+      -> S3 reports read
+      -> RDS RBAC metadata
+      -> Redis/WebSocket
+```
+
+DynamoDB Streams의 변경은 notifier Lambda가 Redis Pub/Sub로 전달하고, Backend가 WebSocket으로 화면에 push한다. 연결이 끊기면 REST refresh가 정본 read path다.
+
+Dashboard는 Control/Management VPC, Hub EKS, ArgoCD, Spoke K3s API 또는 Tailscale 관리망을 호출하지 않는다.
+
+---
+
+## 5. 정상 알림 상태
+
+RiskAlertDispatcher는 Factory state snapshot과 Cloud Infra fast/slow snapshot의 S3 ObjectCreated 이벤트만 평가한다.
+
+평시에는 다음 조건이 유지된다.
+
+- Factory `risk.level=safe`, `pipeline_status=normal`
+- Cloud specific error/throttle/unhealthy 원인 없음
+- Slack 전송 없음
+- 과거 cooldown item은 TTL에 따라 만료
+
+일부 Cloud warning은 서로 다른 최신 snapshot 2회 확인 후에만 전송된다. 모든 danger/critical, Factory warning, throttle, collector error 등은 확인 대기 없이 cooldown/dedupe 규칙을 적용한다.
+
+---
+
+## 6. 일일 보고서
+
+```text
+매일 00:30 KST EventBridge Scheduler
+  -> Step Functions
+  -> 전일 24시간 Factory/Cloud Infra processed data 집계
+  -> report-context.json 생성
+  -> Amazon Bedrock 운영자 검토용 초안
+  -> 수치 표 렌더링과 불변값 검증
+  -> S3 reports/daily/.../report.md
+  -> Dashboard Reports API/Web 조회
+```
+
+보고서 문장은 운영 판단의 정본이 아니다. `report-context.json`, processed object와 집계 결과가 근거이며, 최종 Markdown은 운영자 검토용이다.
+
+---
+
+## 7. Control plane의 평시 역할
+
+Hub EKS의 ArgoCD와 Tailscale은 배포·운영 제어 경로다. GitOps 변경은 Hub ArgoCD가 각 Spoke에 반영하지만, telemetry 수집 경로는 Hub를 통과하지 않는다.
+
+```text
+Git 변경
+  -> CI build/test와 ECR push
+  -> GitOps values/manifest 갱신
+  -> Hub ArgoCD/ApplicationSet
+  -> Tailscale 경유 Spoke rollout
+```
+
+따라서 Hub의 정상 여부와 Factory 데이터 수집의 정상 여부는 관련은 있지만 동일한 가용성 계층은 아니다.
 
 ---
 
 > **관련 문서**
-> - [제어 플레인 & 데이터 플레인](architecture-control-data-plane)
-> - [사용자 플로우](dashboard-user-flow)
-> - [로드맵](roadmap)
+> - [데이터 Read Models](architecture-data-read-models)
+> - [Dashboard VPC 설계](architecture-dashboard-vpc)
+> - [Alert 운영](operations-alerting)
+> - [Daily Reporting Pipeline](architecture-reporting-pipeline)

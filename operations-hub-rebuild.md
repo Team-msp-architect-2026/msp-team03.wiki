@@ -1,123 +1,134 @@
-# 🚀 운영 — Hub 재시작 (destroy / rebuild)
+# 🚀 운영 — Hub 재구축
 
-> Hub EKS를 비용 절감 목적으로 내렸다가 다시 올리는 표준 절차다. Foundation(S3/AMP/ECR/DynamoDB)은 유지하고 Hub(EKS/VPC/NAT)만 재생성한다.
+> Foundation, IoT, Spoke K3s, data-pipeline을 보존한 채 Hub EKS/VPC와 Hub platform만 재구축하는 표준 절차다.
 
----
+## 실행 전 차단 조건
 
-## ⚠️ 삭제 전 확인 사항
+`infra/foundation`, `infra/hub`, `infra/data-pipeline`의 Terraform state 소유권과 실제 AWS 리소스가 일치하는지 확인하기 전에는 apply/destroy를 실행하지 않는다.
 
-Foundation과 Hub는 분리되어 있다. **Foundation을 먼저 삭제하면 안 된다.**
+```bash
+terraform -chdir=infra/foundation init
+terraform -chdir=infra/foundation state list
+terraform -chdir=infra/hub init
+terraform -chdir=infra/hub state list
+terraform -chdir=infra/data-pipeline init
+terraform -chdir=infra/data-pipeline state list
+```
+
+현재 통합 감사에서는 이 세 root가 로컬 state를 사용하고 Hub가 Foundation 로컬 state를 읽는 것으로 확인됐다. backend migration, 빈 state, 접근 실패, 예상하지 않은 drift가 있으면 중단한다.
+
+## Hub-only 중지
+
+데이터 수집을 계속할 때는 dummy generator와 data-pipeline을 유지한다. Spoke의 기존 `edge-iot-publisher`가 Running이면 Hub ArgoCD가 없어도 IoT publish는 계속된다.
+
+```bash
+scripts/destroy/destroy-hub.sh --plan-only
+# infra/hub/tfplan.destroy-hub 검토
+scripts/destroy/destroy-hub.sh --yes
+```
+
+`--plan-only`는 Kubernetes platform cleanup을 실행하지 않고 Hub Terraform destroy plan만 만든다. 실제 삭제에는 `--yes`가 필수이며, wrapper가 Admin UI Ingress/ALB cleanup 후 Hub infra를 삭제한다.
+
+데이터 수집도 멈출 때만 먼저 다음을 실행한다.
+
+```bash
+scripts/destroy/stop-dummy-generators.sh
+```
+
+## Hub-only 재구축
+
+```bash
+# Hub infra -> SlowCollector EKS access reconcile -> Hub platform
+scripts/build/build-hub.sh
+
+# Foundation의 Route53/ACM을 유지한 일반 재구축에서는 NS 재위임이 필요 없다.
+scripts/build/build-admin-ui-after-ns.sh
+
+# 기존 Spoke workload를 sync/restart하지 않고 Hub 제어 경로만 복구
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-a.sh
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-b.sh
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-c.sh
+
+scripts/ops/check-spoke-publisher-safety.sh
+```
+
+`HUB_ONLY_RECONNECT=true`의 기본값:
 
 ```text
-올바른 순서:
-  1. dummy generator 정지
-  2. destroy-hub.sh      ← Hub만 삭제 (EKS, VPC, NAT)
-  ✖  destroy-foundation.sh  ← DynamoDB/S3/AMP/ECR 삭제 (Hub 삭제 후에만)
+SYNC_SPOKE_APP=false
+REFRESH_SPOKE_ECR_PULL_SECRET=false
+RESTART_SPOKE_AFTER_ECR_SECRET_REFRESH=false
 ```
 
-→ 상세 근거: [🏛️ ADR — DynamoDB: data-pipeline → foundation](adr-dynamodb-to-foundation)
+GitOps 변경을 실제 반영할 때만 `SYNC_SPOKE_APP=true`를 추가한다.
 
----
+## SlowCollector EKS access
 
-## 🛑 비용 절감 정지 순서
+`build-hub.sh`는 data-pipeline의 `AEGIS-IAMRole-Lambda-CloudInfraSlowCollector`가 존재하면 다음 순서로 EKS access를 자동 복구한다.
+
+1. Hub와 data-pipeline state가 비어 있지 않은지 확인
+2. 현재 Hub cluster가 ACTIVE인지 대기
+3. SlowCollector EKS access entry와 `AmazonEKSAdminViewPolicy` association만 target plan/apply
+4. 전체 data-pipeline post-plan이 `No changes`인지 확인
+
+자동 reconcile을 의도적으로 생략하려면:
 
 ```bash
-# 1. factory-b/c dummy generator 정지
-scripts/destroy/stop-dummy-generators.sh
-
-# 2. Hub EKS/VPC/NAT/ArgoCD 삭제
-scripts/destroy/destroy-hub.sh
+RECONCILE_DATA_PIPE_EKS_ACCESS=false scripts/build/build-hub.sh
 ```
 
-`stop-dummy-generators.sh`는 Hub가 없는 상태에서 outbox가 계속 쌓이는 것을 방지한다. IoT Secret, Spoke K3s 자체, DynamoDB, S3는 유지된다.
-
----
-
-## 🚀 Hub 재시작 순서
+수동 검토:
 
 ```bash
-cd /home/vicbear/Aegis/git_clone/Aegis-pi
-
-# 1. Hub AWS 인프라 + Kubernetes platform 기동
-scripts/build/build-hub.sh [MFA_OTP]
-
-# 2. Gabia NS 위임 후 ACM ISSUED 확인 → Admin UI Ingress 활성화
-scripts/build/build-admin-ui-after-ns.sh [MFA_OTP]
-
-# 3. factory별 Spoke 재등록 (Tailscale + ArgoCD cluster Secret)
-scripts/build/register-spoke-factory-a.sh [MFA_OTP]
-scripts/build/register-spoke-factory-b.sh [MFA_OTP]
-scripts/build/register-spoke-factory-c.sh [MFA_OTP]
-
-# 4. factory-b/c dummy generator 시작
-scripts/ops/manage-dummy-generators.sh start factory-b
-scripts/ops/manage-dummy-generators.sh start factory-c
+scripts/build/reconcile-data-pipe-eks-access.sh --plan-only
+# infra/data-pipeline/tfplan.eks-access 검토
+scripts/build/reconcile-data-pipe-eks-access.sh
 ```
 
-Hub-only 재시작에서는 IoT Core Thing/certificate와 Spoke K3s Secret을 다시 만들지 않는다.
+`--plan-only`가 남긴 plan 파일은 커밋하지 않는다.
 
----
+## Full rebuild
 
-## 🔍 단계별 설명
-
-### build-hub.sh
-Hub VPC, EKS cluster, node group, NAT Gateway, Route53/ACM, IRSA IAM Role을 생성한다. ArgoCD, Prometheus Agent, Grafana, AWS Load Balancer Controller를 포함한다.
-
-### build-admin-ui-after-ns.sh
-Gabia에서 `minsoo-tech.cloud`를 Route53 NS 4개로 위임한 뒤 실행한다. ACM certificate가 ISSUED가 될 때까지 대기 후 ArgoCD/Grafana HTTPS Ingress를 활성화한다.
+Foundation부터 다시 만드는 작업은 일반 재구축이 아니다. S3, DynamoDB, ECR, Route53/ACM을 포함하는 보호 계층이므로 state와 데이터 복구 계획이 승인된 경우에만 수행한다.
 
 ```bash
-# NS 확인
-cat secret/admin-ui-nameservers.txt
+# Foundation을 보존하는 전체 runtime build
+scripts/build/build-all.sh --data-pipe --reporting --data-dashboard
+scripts/build/build-admin-ui-after-ns.sh
 
-# ACM 상태 확인
-aws acm describe-certificate \
-  --region ap-south-1 \
-  --certificate-arn "$(terraform -chdir=infra/hub output -raw admin_ui_certificate_arn)" \
-  --query 'Certificate.Status' --output text
+# Spoke는 IoT/K3s Secret을 보존한 reconnect가 기본
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-a.sh
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-b.sh
+HUB_ONLY_RECONNECT=true scripts/build/register-spoke-factory-c.sh
 ```
 
-### register-spoke-*.sh
-기존 IoT Secret을 유지하고 Hub Tailscale egress, ArgoCD cluster Secret, ApplicationSet repo 연결, Application sync/wait만 수행한다.
+최초 구축에서만 `--foundation`을 추가한다. `--iot`는 factory-a Thing/Policy/Certificate와 K3s Secret이 없거나 의도적으로 재등록할 때만 사용한다.
 
-### manage-dummy-generators.sh start
-factory-b/c worker의 local dummy generator systemd service만 켠다. IoT publish는 Spoke K3s의 `edge-iot-publisher`가 담당한다.
+Dashboard permanent와 Dashboard DNS root는 `build-all.sh`가 만들지 않는다. 별도 state 확인 후 먼저 준비해야 한다.
 
----
-
-## ✅ 최종 검증
+## 검증
 
 ```bash
 scripts/build/verify-complete.sh
+scripts/ops/check-spoke-publisher-safety.sh
 ```
 
-검증 범위:
-
-```text
-Hub: ArgoCD, Prometheus Agent, Grafana, ALB Controller, Admin UI Ingress
-Hub-Spoke: Tailscale Egress, ArgoCD cluster Secret, ApplicationSet
-factory-a: IoT Secret, factory-a-log-adapter, edge-iot-publisher
-factory-b/c: cluster Secret, edge-iot-publisher Running
-AWS IoT: Thing ACTIVE, certificate ACTIVE, attachment
-S3: raw/ prefix 수신 확인
-```
-
----
-
-## 🗑️ 전체 삭제
-
-IoT Thing, Hub, Foundation 모두 삭제할 경우:
+추가 확인:
 
 ```bash
-scripts/destroy/destroy-all.sh
-# 자동 승인 옵션
-TF_CLI_ARGS_destroy=-auto-approve scripts/destroy/destroy-all.sh
+kubectl -n argocd get application
+aws logs tail /aws/lambda/AEGIS-Lambda-CloudInfraSlowCollector --since 10m
 ```
 
----
+정상 기준은 Hub platform이 Ready이고, Spoke별 publisher Deployment와 Running Pod가 하나뿐이며 전략이 `Recreate`이고, SlowCollector 결과에 EKS/Kubernetes 접근 오류가 없는 상태다.
 
-> **관련 문서**
-> - [🌐 Tailscale Mesh VPN](architecture-tailscale-mesh)
-> - [🏗️ Hub EKS 네임스페이스](architecture-hub-namespaces)
-> - [🏛️ ADR — Foundation / Hub 분리](adr-foundation-hub-split)
-> - [🏛️ ADR — DynamoDB: data-pipeline → foundation](adr-dynamodb-to-foundation)
+## 보호 대상
+
+- Foundation: S3/ECR/DynamoDB/Admin UI Route53/ACM
+- IoT Thing/Policy/Certificate와 로컬 인증서 자료
+- Factory K3s IoT Secret
+- data-pipeline과 reporting
+- Dashboard permanent/DNS
+- S3 raw/processed/processed_agg/reports/image objects
+
+관련 문서: [통합 Build/Destroy](operations-integrated-build-destroy), [AWS Hub 트러블슈팅](troubleshooting-aws-hub)

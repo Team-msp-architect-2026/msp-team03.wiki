@@ -151,6 +151,93 @@ AWS API timeout(408), read-after-write 일시 오류는 대부분 재실행으�
 
 ---
 
+## Terraform backend migration / state ownership
+
+### 현상
+
+- `terraform init`이 새 backend로 migration 또는 state copy를 제안한다.
+- `terraform state list`가 비어 있거나 예상과 다른 리소스를 표시한다.
+- Hub가 Foundation output을 읽지 못한다.
+- 같은 AWS 리소스를 생성하려 하거나 대량 destroy가 plan에 나타난다.
+
+### 원인
+
+현재 감사 기준 `infra/foundation`, `infra/hub`, `infra/data-pipeline`, `infra/reporting`은 로컬 state를 사용한다. Hub의 `terraform_remote_state.foundation`도 기본적으로 `../foundation/terraform.tfstate`를 읽는다. Foundation만 먼저 S3 backend로 옮기면 Hub dependency가 끊어진다.
+
+### 해결 원칙
+
+backend migration은 apply/destroy와 별도 변경 작업으로 다룬다. 다음 조건이 모두 충족되기 전에는 `terraform init -migrate-state`를 실행하지 않는다.
+
+1. 유효한 AWS/MFA 인증으로 refresh-only plan 완료
+2. normal plan에 예상하지 않은 변경과 destroy 없음
+3. state backup 생성
+4. 대상 S3 bucket/key 소유권과 기존 객체 확인
+5. Foundation migration 후 Hub remote-state 설정 변경 계획 승인
+6. migration 후 state list와 plan `No changes` 검증
+
+Foundation 감사에서 S3 bucket drift 가능성과 MFA explicit deny가 확인됐으므로 해소 전 migration/apply/destroy를 중단한다.
+
+---
+
+## Terraform init 실패
+
+### 점검
+
+```bash
+terraform -chdir=infra/foundation init
+terraform -chdir=infra/hub init
+terraform -chdir=infra/data-pipeline init
+terraform -chdir=infra/reporting init
+```
+
+init 실패를 `-reconfigure`나 `.terraform` 삭제로 즉시 우회하지 않는다. 먼저 오류가 provider download, backend credentials, lock, backend 변경 감지 중 무엇인지 구분한다.
+
+### 안전한 처리
+
+- AWS explicit deny: MFA 조건을 만족하는 session으로 재시도
+- backend 접근 실패: bucket/region/key와 IAM 권한 확인
+- lock 충돌: 실제 실행 중인 Terraform이 없는지 확인 후 lock owner 조사
+- backend 설정 변경: migration 승인 없이는 `-migrate-state` 금지
+- local state가 예상되는 root: state 파일과 backup을 이동/삭제하지 않음
+
+init 후에는 항상 `terraform state list`로 기대한 state를 읽었는지 확인한다.
+
+---
+
+## CloudInfraSlowCollector EKS access 401
+
+### 현상
+
+SlowCollector 로그나 `CLOUD#infra/LATEST.slow`에 EKS/Kubernetes 401, node/pod/ArgoCD 조회 실패가 나타난다. Hub를 재생성한 뒤 주로 발생한다.
+
+### 원인
+
+Hub EKS cluster가 새 ID로 생성됐지만 data-pipeline의 SlowCollector IAM role에 대한 EKS access entry와 `AmazonEKSAdminViewPolicy` association이 새 cluster에 적용되지 않았다.
+
+### 해결
+
+Hub와 data-pipeline state가 모두 올바른지 먼저 확인한다.
+
+```bash
+scripts/build/reconcile-data-pipe-eks-access.sh --plan-only
+# infra/data-pipeline/tfplan.eks-access 검토
+scripts/build/reconcile-data-pipe-eks-access.sh
+```
+
+정상적인 `build-hub.sh`는 SlowCollector role이 존재하면 이 reconcile을 자동 실행한다. 자동 경로를 건너뛴 경우 `RECONCILE_DATA_PIPE_EKS_ACCESS` 값도 확인한다.
+
+스크립트는 FastCollector의 현재 Lambda environment에서 필수 Terraform 변수를 복원하고 EKS access 두 리소스만 target apply한다. 이후 전체 plan이 `No changes`가 아니면 실패하므로 남은 diff를 별도로 해결한다.
+
+검증:
+
+```bash
+aws logs tail /aws/lambda/AEGIS-Lambda-CloudInfraSlowCollector --since 10m
+```
+
+`tfplan.eks-access`는 민감한 plan artifact이므로 저장소에 커밋하지 않는다.
+
+---
+
 > **관련 문서**
 > - [🚀 운영 — Hub 재시작](operations-hub-rebuild)
 > - [🏛️ ADR — Foundation / Hub 분리](adr-foundation-hub-split)

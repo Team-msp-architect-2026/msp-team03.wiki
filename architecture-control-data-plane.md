@@ -1,172 +1,153 @@
-# 🔀 제어 플레인 & 데이터 플레인
+# 제어 플레인 & 데이터 플레인
 
-> Aegis-Pi는 배포·운영 경로(제어 플레인)와 데이터 수집·처리 경로(데이터 플레인)를 명확히 분리해 설계한다.
-
----
-
-## 🤔 왜 두 플레인을 분리하는가
-
-단일 경로로 배포와 데이터 수집을 함께 처리하면 아래 문제가 생긴다.
-
-- 배포 실패 시 데이터 수집도 함께 중단될 위험
-- 관제 화면이 배포 파이프라인 상태에 의존
-- 침해 발생 시 배포 권한과 데이터 접근 권한이 함께 노출
-
-Aegis-Pi는 두 플레인을 **책임·기술·경로** 모두 분리한다.
-
-| 구분 | 제어 플레인 | 데이터 플레인 |
-|---|---|---|
-| **목적** | 워크로드 배포 및 운영 | 센서·상태 데이터 수집 및 처리 |
-| **주체** | 개발자 / 운영자 | 자동화된 에이전트 |
-| **경로** | GitHub → ECR → Hub ArgoCD → K3s | Edge Agent → IoT Core → latest status / S3 → Risk Engine |
-| **장애 격리** | 배포 실패가 데이터에 영향 없음 | 데이터 이상이 배포에 영향 없음 |
+> Aegis-Pi는 배포/운영 제어, telemetry 수집, 사용자 API, 실시간 push를 서로 다른 경로로 분리한다.
 
 ---
 
-## 📝 2026-05-13 멘토링 반영
+## 경계 원칙
 
-### 기존 초안
+| 구분 | 담당 | 통과 경로 | 직접 접근 금지 |
+| --- | --- | --- | --- |
+| 제어 플레인 | 배포, rollback, Spoke 등록 | GitHub Actions -> ECR -> Hub ArgoCD -> Tailscale -> K3s API | Dashboard Backend가 ArgoCD/K3s/EKS/Tailscale API를 직접 읽지 않음 |
+| 데이터 플레인 | telemetry 수집, 정규화, risk/read model | Edge outbox -> IoT Core -> Lambda data processor -> DynamoDB/S3 | 배포 경로가 telemetry 수집을 운반하지 않음 |
+| 사용자/API 플레인 | SPA, 인증, REST API, WebSocket | Browser -> Cognito/CloudFront/ALB/ECS | 사용자가 Tailscale 또는 Hub EKS에 접속하지 않음 |
+| Push 플레인 | 상태 변경 fan-out | DynamoDB Streams -> notifier -> Redis -> WebSocket | 브라우저가 DynamoDB Streams나 Redis에 직접 붙지 않음 |
 
-기존 문서는 제어 플레인과 데이터 플레인을 분리하고, GitHub Actions -> ECR -> ArgoCD -> K3s와 Edge Agent -> IoT Core -> S3 -> Risk Engine 흐름을 설명했다.
-
-### 변경 이유
-
-멘토링에서는 ArgoCD/CI/CD가 필요한 이유와 Dashboard의 준실시간 상태 반영 경로를 더 명확히 설명해야 한다는 피드백이 있었다.
-
-### 보강 방향
-
-제어 플레인은 일일 운영 리포트가 제안하는 모델/설정 업데이트 후보를 운영자 승인 후 GitOps로 배포하는 경로로 설명한다. 데이터 플레인은 S3 raw 보존 경로와 latest status 준실시간 조회 경로를 분리한다.
+Control / Management VPC와 Data / Dashboard VPC 사이에는 VPC peering, Transit Gateway, 사설 라우팅을 두지 않는다. 공유해야 할 상태는 DynamoDB, S3, CloudWatch 같은 managed/global service의 IAM 권한으로 전달한다.
 
 ---
 
-## ⚙️ 제어 플레인
-
-배포와 운영 설정을 관리하는 경로다.
-
-```
-개발자 / 운영자
-    │
-    │  git push
-    ▼
-GitHub Repository
-    │
-    │  CI: 이미지 빌드 & 테스트
-    ▼
-GitHub Actions
-    │
-    │  이미지 push
-    ▼
-Amazon ECR
-    │
-    │  이미지 태그 변경 감지
-    ▼
-ArgoCD (Hub)
-    │
-    │  Tailscale Mesh VPN
-    ├──────────────────────── factory-a K3s rollout
-    ├──────────────────────── factory-b K3s rollout
-    └──────────────────────── factory-c K3s rollout
-```
-
-이 제어 플레인은 Edge Agent와 AI/리스크 관련 설정을 지속적으로 개선하기 위한 경로이기도 하다. S3에 쌓인 사고 이미지, 이상 이벤트, Risk Score를 바탕으로 일일 운영 리포트가 모델/설정 업데이트 후보를 제안하면, 운영자가 승인한 변경만 GitHub values/manifest로 남기고 ArgoCD가 각 factory에 반영한다.
+## 1. 배포 / 제어 경로
 
 ```text
-일일 운영 리포트
-  -> 모델/설정 업데이트 후보
-  -> 운영자 승인
-  -> GitHub values/manifest 변경
-  -> Hub ArgoCD rollout
+Developer / Operator
+  -> GitHub Repository
+  -> GitHub Actions
+       - test
+       - image build
+       - ECR push
+       - manifest / Helm values update
+  -> Amazon ECR
+  -> Hub ArgoCD (Control / Management VPC, EKS)
+  -> Tailscale Connector / Operator
+  -> factory-a K3s API
+  -> factory-b K3s API
+  -> factory-c K3s API
+  -> workload rollout
 ```
 
-### 운영형 vs 테스트베드형 배포 정책 차이
+이 경로는 배포 상태를 관리한다. MQTT 데이터 수집과 Dashboard 사용자 API는 이 경로에 의존하지 않는다. Hub 또는 Tailscale 장애가 발생하면 신규 sync/rollback은 중단되지만, 이미 실행 중인 K3s Pod, Longhorn, InfluxDB, edge workload는 계속 동작한다.
 
-| 항목 | factory-a (운영형) | factory-b/c (테스트베드) |
-|---|---|---|
-| **배포 실패 시** | 수동 확인 후 대응 | 자동 롤백 허용 |
-| **sync 정책** | 보수적 (manual sync 우선) | 자동 sync 허용 |
-| **ArgoCD 접근** | tag: aegis-spoke-prod | tag: aegis-spoke-testbed |
+### factory별 정책
+
+| Factory | 성격 | Sync 정책 |
+| --- | --- | --- |
+| `factory-a` | 운영형 Raspberry Pi Spoke | manual sync 우선, prune/self-heal 보수적 |
+| `factory-b` | Mac mini VM 테스트베드 | 자동 sync 허용 가능 |
+| `factory-c` | Windows VM 테스트베드 | 자동 sync 허용 가능 |
 
 ---
 
-## 📡 데이터 플레인
+## 2. MQTT / 데이터 경로
 
-센서·상태 데이터를 수집·정규화·판단하는 경로다.
-
-```
-factory-a                 factory-b / factory-c
-──────────────────        ──────────────────────────
-BME280 센서               Dummy Sensor 시뮬레이션
-Vision AI                 (runtime-config.yaml 기반)
-Audio AI
-    │                              │
-    ▼                              ▼
-InfluxDB (로컬 1일 보존)      InfluxDB (로컬 1일 보존)
-    │                              │
-    └──────────┬────────────────────┘
-               ▼
-          Edge Agent
-    (센서·시스템·파이프라인 상태
-     표준 schema 변환)
-               │  MQTT (TLS + 인증서)
-               ▼
-AWS IoT Core
-               ├──▶ Lambda 또는 SQS/SNS
-               │        │
-               │        ▼
-               │   latest status store
-               │        │
-               │        ▼
-               │   Dashboard VPC
-               │
-               └──▶ S3 Bucket raw/ prefix
-                        │
-                        ▼
-       Event Processor / Risk Normalizer
-    (source_type별 정규화)
-               │
-               ▼
-     Risk Score Engine
-    (가중 합산 위험도 계산)
-               │
-       ┌───────┴───────┐
-       ▼               ▼
-  S3 processed/   latest status store / S3 latest
-                        │
-                        ▼
-                 Dashboard VPC
-               관리자 관제 화면
+```text
+factory-a Safe-Edge workload
+  -> InfluxDB / Kubernetes API / local outbox
+  -> factory-a-log-adapter
+  -> edge-iot-publisher
+  -> MQTT mTLS over Public Internet
+  -> AWS IoT Core / Rules
+  -> Lambda data processor
+  -> DynamoDB
+       - LATEST
+       - HISTORY#STATE
+       - GRAPH#5M
+       - CLOUD#infra
+  -> S3
+       - raw/
+       - processed/
+       - processed_agg/
+       - reports/
 ```
 
-S3 raw는 원본 보존, 재처리, 감사, 일일 리포트 입력으로 사용한다. Dashboard의 공장별 현재 상태는 latest status store를 통해 준실시간으로 조회한다.
+```text
+factory-b/c VM 테스트베드
+  -> dummy-data-generator
+  -> edge-iot-publisher
+  -> MQTT mTLS over Public Internet
+  -> AWS IoT Core / Rules
+  -> 동일한 data processor와 read model
+```
 
-### Edge Agent가 송신하는 데이터 유형
-
-| 데이터 유형 | 설명 | IoT Topic |
-|---|---|---|
-| `sensor` | 온도·습도·기압·AI·소리 결과 | `aegis/{factory_id}/sensor` |
-| `system_status` | 클러스터 노드 상태 | `aegis/{factory_id}/system_status` |
-| `device_status` | 카메라·마이크·센서 장치 상태 | `aegis/{factory_id}/device_status` |
-| `workload_status` | 핵심 Pod 상태 | `aegis/{factory_id}/workload_status` |
-| `heartbeat` | 에이전트 생존 신호 | `aegis/{factory_id}/heartbeat` |
+Tailscale은 이 경로에 포함되지 않는다. MQTT는 AWS IoT Core 공개 ATS endpoint와 X.509 인증서를 사용한다. Factory별 분리는 topic과 S3 prefix, DynamoDB key의 `factory_id`로 수행한다.
 
 ---
 
-## 🏗️ 인프라 책임 경계
+## 3. 사용자 / API 경로
 
-Aegis-Pi는 인프라 구성 요소의 책임을 도구별로 명확히 분리한다.
+```text
+Browser
+  -> Route 53 DNS
+  -> CloudFront + WAF
+  -> S3 SPA dashboard-web
+  -> Cognito Hosted UI
+  -> ALB HTTPS api.<도메인>
+  -> ECS Fargate Backend
+  -> DynamoDB / S3 / RDS PostgreSQL / Redis
+```
 
-| 도구 | 역할 | 관리 대상 |
-|---|---|---|
-| **Terraform** | AWS 인프라 선언 | VPC, EKS, S3, AMP, IoT Rule, IRSA, Route53/ACM, ECR |
-| **Ansible** | 소프트웨어 bootstrap | ArgoCD, Prometheus Agent, Grafana, LBC, Admin UI Ingress |
-| **GitHub Actions** | CI 자동화 | 이미지 빌드, 테스트, ECR push, values/manifest 갱신 |
-| **GitHub + ArgoCD** | CD 자동화 | Helm chart sync, ApplicationSet 기반 멀티 Spoke 롤아웃 |
+Backend는 Cognito JWT를 검증하고, RDS PostgreSQL의 사용자/공장 권한 메타데이터로 응답 범위를 제한한다.
 
-> ⚠️ 이 경계는 고정 원칙이다. GitHub Actions는 운영 클러스터에 직접 `kubectl apply`하지 않고, Terraform은 장기 운영 애플리케이션 Helm release의 source of truth가 되지 않는다.
+대표 read path는 아래와 같다.
+
+| 화면 / API | Read source |
+| --- | --- |
+| 공장 latest | DynamoDB `LATEST` |
+| 공장 history | DynamoDB `HISTORY#STATE` |
+| 장기 그래프 | DynamoDB `GRAPH#5M` |
+| 일간 보고서 | S3 `reports/daily/` |
+| Cloud infra | DynamoDB `CLOUD#infra` |
+| 사용자/RBAC | RDS PostgreSQL |
+| 캐시 | ElastiCache Redis |
+
+Dashboard Backend는 Spoke K3s API, Hub EKS API, ArgoCD API, Tailscale Admin API를 직접 조회하지 않는다. CloudInfraSlowCollector가 EKS/ArgoCD/S3 freshness를 읽는 경우도 Hub namespace workload가 아니라 외부 Lambda가 제한된 권한으로 read model을 갱신하는 경로다.
 
 ---
 
-> **관련 문서**
-> - [🖥️ 시스템 아키텍처](architecture-system)
-> - [⚙️ Edge Agent](component-edge-agent)
-> - [🛡️ Dashboard VPC 설계](architecture-dashboard-vpc)
+## 4. WebSocket Push 경로
+
+```text
+Lambda data processor
+  -> DynamoDB item write
+  -> DynamoDB Streams
+  -> Lambda notifier (Data / Dashboard VPC attach)
+  -> ElastiCache Redis Pub/Sub
+  -> ECS Fargate Backend
+  -> WebSocket /ws/factories/{factory_id}
+  -> Browser state update
+```
+
+WebSocket은 상태 변경을 빠르게 반영하기 위한 push 경로다. 연결 실패 시 Dashboard는 REST polling으로 degrade할 수 있다. Redis는 브라우저가 직접 접근하는 저장소가 아니라 ECS task 간 fan-out과 cache-aside 용도다.
+
+---
+
+## 5. 인프라 책임 경계
+
+| 도구 | 담당 |
+| --- | --- |
+| Terraform | VPC, subnet, NAT, EKS, IAM/OIDC/IRSA, ECR, IoT Core, Lambda/Scheduler, DynamoDB, S3, Dashboard VPC, ALB, ECS, RDS, Redis, Cognito, CloudFront |
+| Ansible | EKS bootstrap, namespace/LimitRange, ArgoCD, Grafana, AWS Load Balancer Controller, Tailscale Operator, 검증 |
+| GitHub Actions | test, image build, ECR push, manifest/value update |
+| GitHub + ArgoCD | Application/ApplicationSet sync, Spoke workload rollout, runtime drift control |
+
+Terraform은 AWS 인프라의 source of truth이고, 장기 운영 애플리케이션의 Kubernetes 상태는 GitHub + ArgoCD가 담당한다. GitHub Actions는 운영 클러스터에 직접 `kubectl apply`하지 않는다.
+
+---
+
+## 관련 문서
+
+- [시스템 아키텍처](architecture-system)
+- [하드웨어 배치 & 인프라 구성](architecture-hardware)
+- [Hub EKS 네임스페이스](architecture-hub-namespaces)
+- [Tailscale Mesh VPN](architecture-tailscale-mesh)
+- [Dashboard VPC 설계](architecture-dashboard-vpc)

@@ -1,101 +1,101 @@
 # ⚙️ 컴포넌트 — Pipeline Status Aggregator
 
-> IoT Core 수신 상태와 S3 적재 상태를 집계해 `pipeline_status`를 계산하는 컴포넌트다.
+> 현재 Pipeline Status Aggregator는 독립 서비스가 아니라 Lambda Data Processor 내부의 `processor/pipeline_status.py` 모듈이다.
 
 ---
 
 ## 🎯 역할
 
-Pipeline Status Aggregator는 데이터가 **이상한 것**과 데이터가 **오지 않는 것**을 구분한다.
-
-```
-AWS IoT Core 수신 기록
-S3 적재 타임스탬프
-Edge Agent heartbeat
-  → Pipeline Status Aggregator   ← 이 컴포넌트
-  → pipeline_status 계산
-  → latest status store 반영
-```
-
-Risk Score Engine은 센서 이상, AI 이벤트, 노드 장애를 판정한다. 그러나 데이터가 아예 도착하지 않으면 이상인지 정상인지 판단 자체가 불가능하다. Pipeline Status Aggregator는 데이터 흐름 자체가 정상인지를 독립적으로 감시한다.
-
----
-
-## 🔍 왜 별도 컴포넌트인가
-
-Risk Score Engine은 수신된 데이터의 **값**을 분석한다. Pipeline Status Aggregator는 데이터가 **도착하고 있는지**를 분석한다.
-
-| 판정 유형 | 담당 컴포넌트 |
-|---|---|
-| 센서 값 이상 (온도 초과 등) | Risk Score Engine |
-| AI 이벤트 급증 | Risk Score Engine |
-| 데이터 미수신 (heartbeat miss) | **Pipeline Status Aggregator** |
-| S3 적재 지연 | **Pipeline Status Aggregator** |
-| Edge Agent 연결 끊김 | **Pipeline Status Aggregator** |
-
-두 판정을 분리하면 "데이터가 없어서 위험 판정 불가"와 "데이터가 있고 실제로 위험"을 관제 화면에서 명확히 구분해 표시할 수 있다.
-
----
-
-## 📋 pipeline_status 항목
-
-| 항목 | 내용 |
-|---|---|
-| heartbeat_miss | Edge Agent heartbeat 미수신 지속 시간 |
-| s3_ingest_delay | IoT Core 수신 후 S3 적재까지 경과 시간 |
-| iot_disconnect | IoT Core 연결 끊김 감지 |
-| last_received_at | 마지막 메시지 수신 타임스탬프 |
-| freshness_ok | 데이터 신선도 정상 여부 |
-
----
-
-## 📤 출력
-
-계산된 `pipeline_status`는 latest status store에 반영된다.
+Pipeline Status Aggregator는 “데이터 값이 위험한 상태”와 “데이터가 끊겨 판단이 어려운 상태”를 구분한다.
 
 ```text
-latest status store
-  └── {factory_id}
-        ├── pipeline_status
-        │     ├── heartbeat_miss: false
-        │     ├── s3_ingest_delay_seconds: 8
-        │     ├── last_received_at: "2026-05-07T..."
-        │     └── freshness_ok: true
-        └── risk_score / sensor_status / ...
+last_infra_state_at
+current time
+  -> processor.pipeline_status.calculate()
+  -> pipeline_status.status
+  -> Safety Score data_freshness 입력
+  -> DynamoDB LATEST.pipeline_status
 ```
 
-Dashboard VPC의 Web/API는 이 데이터를 read-only IAM 권한으로 조회한다. Data / Dashboard VPC와 Control / Management VPC 사이에 VPC Peering을 두지 않는다.
+현재 구현은 IoT Core/S3 적재 지연 전체를 별도로 집계하지 않는다. 기준은 DynamoDB `LATEST.last_infra_state_at`와 현재 시각의 차이다.
 
 ---
 
-## 🗂️ 배치 기준
+## 📦 구현 위치
 
-```
-Data / Dashboard VPC
-  └── Private App Subnet
-        └── Pipeline Status Aggregator   ← 이 컴포넌트
+```text
+merge/apps/data-processor/processor/pipeline_status.py
 ```
 
-장기 기준은 데이터 파이프라인 상태 집계를 Data / Dashboard VPC 처리 영역에 두는 것이다. 다만 Hub EKS에서 배포/수집 경로를 먼저 검증하는 전환 단계에서는 `ops-support` namespace에 임시 배치할 수 있다. 핵심 원칙은 Dashboard가 제어 평면 API를 직접 호출하지 않고, 집계된 latest 상태만 읽는 것이다.
+판정 결과 구조:
+
+```json
+{
+  "status": "warning",
+  "latest_infra_state_age_seconds": 90
+}
+```
 
 ---
 
-## 🔧 M4 구현 위치
+## 🚦 Freshness 기준
 
-초기 설계에서는 Pipeline Status Aggregator를 독립 서비스로 두는 방안을 검토했다. M4 구현에서는 Lambda `data-processor` 내부 모듈로 통합했다.
-
-| 항목 | 내용 |
+| 상태 | 조건 |
 |---|---|
-| **구현 위치** | `apps/data-processor/processor/pipeline_status.py` |
-| **실행 단위** | AWS Lambda (`data-processor`) — 모든 메시지 처리 시 호출 |
-| **판정 기준** | `last_infra_state_at` 기준 경과 시간: normal < 40s, warning 40~60s, critical > 60s |
-| **출력** | DynamoDB LATEST 항목의 `pipeline_status` 필드에 병합 저장 |
+| `normal` | latest `infra_state` age <= 60초 |
+| `warning` | latest `infra_state` age > 60초 and <= 120초 |
+| `critical` | latest `infra_state` age > 120초 |
+| `critical` | `last_infra_state_at` 없음 또는 timestamp 파싱 실패 |
 
-`apps/pipeline-status-aggregator/` 디렉터리는 설계 검토용 placeholder로 남아 있으며, 실제 집계 로직은 Lambda 내부에 있다.
+Risk 계산에서는 이 상태를 `data_freshness` 지표로 사용한다. 또한 age가 300초를 넘으면 `pipeline_status_outage` gate가 발생해 최종 Safety Score를 0으로 cap한다.
+
+---
+
+## 🔄 호출 위치
+
+| 상황 | 기준 timestamp | 결과 사용 |
+|---|---|---|
+| `factory_state` 수신 | 기존 `LATEST.last_infra_state_at` | 최신 infra freshness 반영 후 risk 계산 |
+| `infra_state` 수신 | 현재 메시지 `source_timestamp` | 방금 도착한 infra 상태를 normal로 반영 |
+| `refresh_pipeline_status` | 기존 `LATEST.last_infra_state_at` | 새 메시지가 없어도 현재 시각 기준으로 stale 상태 갱신 |
+
+---
+
+## 🧭 왜 Refresh가 필요한가
+
+메시지 수신 시점에만 계산하면, 공장이 완전히 조용해진 뒤에는 Lambda를 호출할 이벤트가 없다. 그러면 Dashboard는 마지막 정상 메시지에서 계산된 `risk.score=100`을 계속 보여줄 수 있다.
+
+이를 막기 위해 EventBridge Scheduler가 1분마다 Data Processor를 아래 action으로 호출한다.
+
+```json
+{"action": "refresh_pipeline_status", "factories": ["factory-a", "factory-b", "factory-c"]}
+```
+
+Refresh는 원본 factory_state나 infra_state를 새로 생성하지 않는다. 마지막으로 저장된 상태는 그대로 두고, `pipeline_status`와 `risk`만 현재 시각 기준으로 다시 계산한다. 결과는 `LATEST`, `HISTORY#STATE`, S3 `processed/{factory_id}/state_snapshot/`에 남는다.
+
+---
+
+## 🚫 GraphAggregator5m과의 구분
+
+Pipeline Status Aggregator는 현재 상태 freshness를 계산한다. GraphAggregator5m은 완료된 5분 bucket의 그래프 read model을 만든다.
+
+| 구분 | Pipeline Status Aggregator | GraphAggregator5m |
+|---|---|---|
+| 구현 | `data-processor` 내부 모듈 | 별도 Lambda |
+| 입력 | `last_infra_state_at` | `HISTORY#STATE` window |
+| 출력 | `pipeline_status` | `GRAPH#5M` |
+| 주기 | 메시지 처리 시 + 1분 refresh | 5분 scheduler |
+| 목적 | stale/current 판정 | avg/min/max 그래프 집계 |
+
+---
+
+## 🚫 독립 배포 여부
+
+`apps/pipeline-status-aggregator/` 같은 독립 서비스 설명은 레거시 설계다. 현재 배포 단위는 `data-processor` Lambda 하나이며, freshness refresh scheduler도 같은 Lambda를 action 기반으로 호출한다.
 
 ---
 
 > **관련 문서**
-> - [⚙️ Edge Agent](component-edge-agent)
-> - [⚙️ Risk Score Engine](component-risk-score-engine)
-> - [📺 관제 화면 — 사용자 플로우](dashboard-user-flow)
+> - [⚙️ Data Processor](component-data-processor)
+> - [📊 Safety Score 모델](concept-risk-score)
+> - [⚙️ Graph Aggregator](component-graph-aggregator)

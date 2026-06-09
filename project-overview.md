@@ -1,143 +1,108 @@
-# 🎯 프로젝트 개요
+# 프로젝트 개요
 
-> Aegis-Pi의 문제 정의, 해결 방향, 대상 사용자, 핵심 기능, MVP 범위를 정리한 기준 문서다.
+기준일: 2026-06-09
+기준 저장소: `merge/`
 
----
+Aegis-Pi Risk Twin은 Safe-Edge 기반 단일 공장 엣지 시스템을 멀티 공장 중앙 관제와
+클라우드 데이터 플레인으로 확장한 플랫폼이다. 목표는 공장이 장애를 겪더라도 로컬
+워크로드는 계속 동작하게 두고, 본사 관제자가 각 공장의 안전 상태, 데이터 최신성,
+클라우드 인프라 상태, 보고서와 경보를 한 화면에서 판단할 수 있게 만드는 것이다.
 
-## 🔍 배경 & 문제 정의
+## Safe-Edge에서 확장한 배경
 
-Aegis-Pi의 전신인 **Safe-Edge**는 Raspberry Pi 3-node K3s 기반의 단일 공장 엣지 모니터링 시스템이다.  
-이 기준선은 실제 센서 수집, AI 추론, Failover/Failback, GitOps 배포 등 의미 있는 성과를 냈다.
+Safe-Edge는 Factory A의 Raspberry Pi 3-node K3s 클러스터에서 센서, AI workload,
+InfluxDB/Grafana, Longhorn, Failover/Failback을 검증한 로컬 생존형 시스템이다. 이
+기준선은 현장 단위에서는 유효하지만, 여러 공장을 동시에 운영하려면 다음 한계가 있다.
 
-그러나 다음 **3가지 구조적 한계**가 있었다.
+| 한계 | Aegis-Pi 확장 |
+| --- | --- |
+| 단일 공장 중심 | Factory A/B/C를 Hub에서 독립 Spoke로 식별 |
+| 로컬 Grafana 중심 | Dashboard VPC에서 Fleet/Factory/Cloud Infra/Report 제공 |
+| 상태 표현 비표준 | DataProcessor가 canonical event를 Safety Score와 read model로 변환 |
+| 운영 이력 분산 | S3 raw/processed/report/image prefix와 DynamoDB key family로 표준화 |
+| 수동 확인 부담 | Slack alert, Daily Report, WebSocket/REST 갱신으로 관제 흐름 보강 |
 
-| # | 한계 | 설명 |
-|---|---|---|
-| 1️⃣ | **중앙 관제 없음** | 여러 공장을 한 화면에서 함께 볼 수 있는 운영 구조가 없다 |
-| 2️⃣ | **위험 상태 미표준화** | 공장 단위 위험 수준을 정량화해 비교하는 상위 관제 계층이 없다 |
-| 3️⃣ | **단일 공장 한계** | 로컬 엣지 기준선이 멀티 환경 Fleet 운영과 클라우드 데이터 플레인으로 확장되지 않는다 |
+## 대상 사용자
 
----
+| 사용자 | 주요 니즈 | 제공 기능 |
+| --- | --- | --- |
+| 본사 관제 담당자 | 여러 공장의 안전 상태와 원인을 빠르게 파악 | Fleet Overview, Factory Detail, alert, report |
+| 공장 관리자 | 담당 공장의 센서, AI, 노드, 데이터 최신성 확인 | Factory 상세 화면과 timeline |
+| 플랫폼 운영자 | 배포, 데이터 플레인, Dashboard, 비용 상태 확인 | Hub/Data Pipeline/Dashboard 운영 문서와 Cloud Infra 화면 |
+| 보안·관리 담당자 | 사용자 접근과 권한 범위 통제 | Cognito 인증, RDS 기반 RBAC, audit log |
+| 발표·검토 이해관계자 | 설계 의도와 현재 구현 범위 파악 | Wiki 아키텍처, 로드맵, ADR |
 
-## 💡 해결 방향
+## Factory A와 Factory B/C
 
-Aegis-Pi는 Safe-Edge의 자산을 유지하면서 아래 방향으로 확장한다.
+| 구분 | Factory A | Factory B/C |
+| --- | --- | --- |
+| 성격 | 운영형 Safe-Edge Spoke | 테스트베드 Spoke |
+| 실행 환경 | Raspberry Pi 3-node K3s | Mac mini UTM / Windows VirtualBox VM K3s |
+| 데이터 생성 | 실제 센서, AI, K8s/InfluxDB 상태 | host dummy generator |
+| Edge 구조 | `factory-a-log-adapter` -> outbox -> `edge-iot-publisher` | hostPath outbox -> `edge-iot-publisher` |
+| Snapshot | `snapshot-uploader`, presigner, S3 image upload | 기본 검증 대상 아님 |
+| 해석 기준 | 실제 현장 상태에 가까운 운영 데이터 | risk scenario와 pipeline 검증용 가상 데이터 |
 
-```
-factory-a Safe-Edge 기준선 복구 및 검증
-    ↓
-AWS EKS Hub 구성 (중앙 배포 / 운영 관측)
-    ↓
-Tailscale Mesh VPN으로 Hub-Spoke 연결
-    ↓
-Edge Agent → IoT Core → latest status / S3 raw 데이터 수집 경로 구성
-    ↓
-Lambda/SQS 기반 latest status 반영 + S3 raw 보존
-    ↓
-Data / Dashboard VPC의 Risk Engine으로 공장별 위험 상태 계산
-    ↓
-Dashboard VPC에서 관리자 관제 화면과 일일 운영 리포트 제공
-```
+Factory B/C 데이터는 실제 사고 데이터가 아니라 topic, prefix, read model, alert, report,
+Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 
-**핵심 원칙**
-- 엣지 런타임(K3s)과 GitOps(ArgoCD)는 그대로 유지한다.
-- 클라우드 수집 진입점은 AWS IoT Core로 표준화한다.
-- 대시보드는 초저지연 제어 화면이 아니라 준실시간 관제 화면으로 정의한다.
-- 관제 화면은 Tailscale/VPN 의존 없이 퍼블릭 인증 경로로 제공한다.
-- 데이터 평면과 제어 평면은 고객의 역할/접근/보안 요구사항에 맞춰 분리한다.
+## 현재 제품 범위
 
----
+| 영역 | 현재 범위 |
+| --- | --- |
+| Control / Management | EKS Hub, ArgoCD, Tailscale, AWS Load Balancer Controller, Admin UI |
+| Data Pipeline | IoT Core, S3 raw, Lambda DataProcessor, DynamoDB LATEST/HISTORY#STATE, S3 processed |
+| Graph | GraphAggregator5m, DynamoDB `GRAPH#5M`, S3 `processed_agg` |
+| Dashboard | CloudFront/S3 SPA, Cognito, ALB/ECS FastAPI, RDS PostgreSQL, Redis/WebSocket |
+| Cloud Infra | Fast/Slow collector, `CLOUD#infra`, Cloud Infra 화면 |
+| Reporting | Step Functions, reporting Lambda, Bedrock, S3 `reports/daily`, Dashboard report 조회와 DOCX export |
+| Alerting | RiskAlertDispatcher, Slack webhook routing, DynamoDB `ALERT#` dedupe/cooldown |
+| Snapshot | SnapshotPresigner, snapshot-uploader, S3 `image_snapshot`, MQTT metadata |
+| RBAC | Cognito 사용자 인증, RDS 사용자/공장/권한 메타데이터, `can_view_system` |
 
-## 📝 2026-05-13 멘토링 반영
+## MVP 포함 범위
 
-### 기존 초안
+| 포함 | 설명 |
+| --- | --- |
+| Factory A/B/C 식별 | 세 공장을 독립 Spoke와 데이터 prefix로 구분 |
+| 준실시간 관제 | LATEST, history, graph, WebSocket/REST refresh 기반 화면 |
+| Safety Score | DataProcessor 내부 risk 계산과 gate/top cause |
+| Cloud Infra 화면 | AWS/EKS/Kubernetes 상태를 별도 read model로 제공 |
+| Daily Report | S3 processed 기반 Bedrock 초안 생성과 Dashboard 조회 |
+| Slack Alert | warning confirmation, danger immediate, dedupe/cooldown |
+| Image Snapshot | 원본 이미지는 S3 upload, MQTT는 metadata 전송 |
+| RBAC | 역할별 메뉴와 API 접근 제어 |
+| Build/Destroy 운영 | Foundation, Hub, data-pipeline, reporting, Dashboard 계층 분리 |
 
-기존 개요는 Safe-Edge를 멀티 공장 중앙 관제 구조로 확장하는 큰 흐름을 설명했다. 주요 흐름은 `factory-a` 기준선, AWS EKS Hub, Tailscale Hub-Spoke, IoT Core -> S3, Risk Score, Dashboard였다.
+## MVP 제외 또는 후속 범위
 
-### 변경 이유
+| 제외/후속 | 이유 |
+| --- | --- |
+| 자동 모델 재학습과 자동 교체 | 운영 승인 없는 모델 교체는 위험함 |
+| 공장별 세밀한 alert policy UI | 현재는 코드/설정 기반 정책이 우선 |
+| Timestream, Kinesis, OpenSearch | 측정 임계값 도달 시 도입하는 Phase 2 범위 |
+| Multi-AZ RDS/Redis, WAF, Security Hub | production-ready 강화 범위 |
+| Snapshot presigner 강한 인증 | 현재 MVP 이후 보안 고도화 항목 |
+| 장기 이력 분석 | 현재 hot read model은 2h/48h 중심 |
 
-멘토링에서는 기술 구성 자체보다 고객 요구사항, 준실시간성 정의, 검증 지표, CI/CD 필요성을 설명해야 한다는 피드백이 있었다.
+## 현재 통합본 검증 상태
 
-### 보강 방향
+`merge/MERGE_TODO.md`는 Phase 8 통합 검증이 완료됐다고 기록한다. 다만
+`merge/docs/merge/phase8-integration-verification.md` 기준으로 다음은 아직 남아 있다.
 
-기존 초안은 유지하되, latest status 계층, 일일 운영 리포트 초안, 모델/설정 업데이트 피드백 루프를 MVP 최소 범위로 보강한다. Dual VPC는 정답이 아니라 고객 보안/역할 분리 요구를 고려한 목표 구조로 설명한다.
+| 항목 | 상태 |
+| --- | --- |
+| DataProcessor, CloudInfra, GraphAggregator, Alert, SnapshotPresigner, Report 단위 테스트 | 통과 |
+| Dashboard backend pytest | 현재 환경에 `boto3` 등 의존성 미설치로 재실행 필요 |
+| Dashboard web lint/test/build | `node_modules/` 미설치로 재실행 필요 |
+| Terraform fmt | 주요 root 통과 |
+| Terraform validate | provider plugin 로컬 실행 문제로 재검증 필요 |
+| AWS/K3s smoke test | state ownership 확인 후 실행 필요 |
 
----
+## 관련 문서
 
-## 👥 대상 사용자
-
-| 구분 | 대상 | 주요 니즈 |
-|---|---|---|
-| **1차** | 본사 관제 담당자 | 여러 공장의 위험 상태를 한 화면에서 빠르게 파악 |
-| **2차** | 현장 운영자 | 자신이 담당하는 공장의 센서·시스템 상태 확인 |
-| **2차** | 배포 담당 개발자 | GitOps 기반 배포 상태 및 롤아웃 결과 확인 |
-| **참조** | 발표·검토·지도 이해관계자 | 시스템 구조와 설계 의도 파악 |
-
----
-
-## ⚙️ 핵심 기능
-
-**현재 구축된 기능 (factory-a)**
-- Raspberry Pi 3-node K3s 기반 생존형 엣지 운영
-- ArgoCD + Helm 기반 GitOps 배포
-- Longhorn 기반 엣지 스토리지 복제
-- InfluxDB + Grafana 기반 센서 / AI / 노드 상태 시각화
-- worker2 장애 → worker1 Failover → Failback 자동화
-
-**목표 확장 기능 (전체 MVP)**
-- AWS EKS Hub 기반 멀티 공장 Fleet 중앙 관리
-- IoT Core → latest status / S3 raw 기반 표준화된 데이터 수집
-- Risk Score Engine 기반 공장별 위험 상태 정량화
-- Dashboard VPC 기반 관리자 관제 화면
-- S3에 적재된 이상 이벤트와 Risk 결과 기반 일일 운영 리포트 초안 생성
-
----
-
-## 📦 MVP 범위
-
-### ✅ 포함
-
-| 항목 | 설명 |
-|---|---|
-| factory-a 운영형 Spoke | 실제 Raspberry Pi 기반, 실제 센서 입력 |
-| factory-b 테스트베드 Spoke | Mac mini VM K3s, Dummy 시뮬레이션 입력 |
-| factory-c 테스트베드 Spoke | Windows VM K3s, Dummy 시뮬레이션 입력 |
-| AWS EKS Hub | 중앙 배포 / 운영 관측 |
-| Data / Dashboard VPC | 데이터 처리 / Risk 계산 / 사용자 대시보드 |
-| Tailscale Hub-Spoke 연결 | 메시 VPN 기반 제어망 |
-| IoT Core → latest status / S3 raw 수집 경로 | 공장별 준실시간 상태 반영과 원본 데이터 적재 |
-| latest status 처리 계층 | Lambda/SQS/SNS 등 얇은 이벤트 처리로 준실시간 상태 반영 |
-| Risk Score 위험 판정 | 안전 / 주의 / 위험 3단계 |
-| 메인 관제 화면 | 공장별 상태 카드, 센서 현황, 이상 목록, 로그 |
-| 일일 운영 리포트 | S3 이벤트/이미지/Risk 결과 기반 LLM 요약 초안 |
-
-### ❌ 제외 (후속 단계)
-
-| 항목 | 이유 |
-|---|---|
-| 완전 자동 모델 재학습 | MVP 범위 초과 |
-| 운영자 승인 없는 모델 자동 교체 | 운영 위험이 크므로 승인 기반 GitOps 배포로 제한 |
-| 공장별 상세 커스텀 알람 정책 | MVP 이후 고도화 |
-| 완전 자동화된 장애/복구 리허설 | 운영 자동화 고도화 단계 |
-| 장기 이력 분석 계층 | 장기 저장소 설계 필요 |
-
----
-
-## 🏁 MVP 완료 기준
-
-MVP는 아래 조건을 모두 만족할 때 완료로 판정한다.
-
-- `factory-a`, `factory-b`, `factory-c`가 Hub에서 독립 공장으로 식별된다.
-- 운영형 `factory-a`는 실제 센서 입력 기반 상태를 Hub로 전송한다.
-- 테스트베드형 `factory-b`, `factory-c`는 Dummy 시나리오 기반 상태를 전송한다.
-- Hub 관제 화면에서 공장별 **안전 / 주의 / 위험** 상태가 표시된다.
-- Dashboard는 정의된 준실시간 목표 안에서 latest status를 조회한다.
-- 이상 이벤트와 Risk 결과를 바탕으로 하루 1회 운영 리포트 초안이 생성된다.
-- 배포, 데이터 수집, 장애 시나리오 동작이 설계 문서와 일치한다.
-
----
-
-> **관련 문서**
-> - [🧠 위험 관제 구조](concept-risk-monitoring)
-> - [📊 Risk Score 모델](concept-risk-score)
-> - [🚀 roadmap](roadmap)
+* [현재 상태](project-current-status.md)
+* [로드맵](roadmap.md)
+* [시스템 아키텍처](architecture-system.md)
+* [Dashboard VPC 설계](architecture-dashboard-vpc.md)
+* [Data Pipeline 운영](operations-data-pipeline.md)
