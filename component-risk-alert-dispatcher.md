@@ -106,6 +106,8 @@ Collector 실패로 section이 `unknown`이 된 경우에는 파생 unknown aler
 
 ## Warning 확인과 즉시 알림
 
+Cloud infra metric은 일시적 fluctuation이 잦다. Lambda cold start, 일시적 CloudWatch 지연, EKS node heartbeat 간격 때문에 1회 snapshot만으로 판단하면 false positive Slack 메시지가 반복된다. 이를 막기 위해 일부 Cloud warning 규칙은 서로 다른 snapshot 2회 연속 관측을 확정 조건으로 쓴다. Factory alert와 모든 `danger`는 즉시 중요하므로 확인 대기 없이 전송한다.
+
 대부분의 alert는 한 snapshot으로 확정한다. 일시적 흔들림이 잦은 일부 Cloud warning만 서로 다른 최신 snapshot 2회가 필요하다.
 
 | Rule | 확인 정책 |

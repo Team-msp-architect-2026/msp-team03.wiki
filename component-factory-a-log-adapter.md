@@ -172,6 +172,10 @@ Helm 기본 interval:
 | `AEGIS_FACTORY_STATE_WINDOW_SECONDS` | 3 |
 | `AEGIS_INFLUXDB_FALLBACK_SAMPLE_LIMIT` | 5 |
 
+`factory_state`가 3초인 이유는 Safety Score 계산의 재료인 센서, AI, 오디오 결과가 실시간으로 변하기 때문이다. InfluxDB `safe_edge_db`의 retention은 `1d`이며 adapter는 매 3초마다 최근 window를 읽는다. IoT에는 "현재 snapshot" 하나만 가면 되므로 InfluxDB 전체 이력을 보내는 것이 아니라 가장 최신 집계값만 전달한다.
+
+`infra_state`가 20초인 이유는 K3s API와 Prometheus 호출이 상대적으로 비용이 크고, cluster 상태는 센서 측정값보다 훨씬 느리게 변하기 때문이다. node ready 상태나 pod restart count는 3초마다 폴링할 필요가 없다.
+
 ---
 
 ## 배포

@@ -111,6 +111,8 @@ S3 object는 DynamoDB graph item과 같은 내용을 담되, DynamoDB key와 TTL
 
 `quality`는 그래프가 정상 수집 구간인지 판단하기 위한 메타데이터다.
 
+Dashboard는 그래프 포인트를 단순히 "값"으로 표시하지 않고 수집 품질에 따라 신뢰도를 구분해야 한다. 예를 들어 edge-iot-publisher가 30초 동안 메시지를 보내지 못했다면 해당 5분 bucket의 `source_count`는 100이 아니라 90이 된다. `is_partial`이 `true`인 포인트를 그래프에서 일반 포인트와 동일하게 표시하면 관제자는 "데이터가 없어서 점수가 낮은 것"과 "실제로 이상이 발생한 것"을 구분하지 못한다. `quality` 객체는 이 구분을 위한 근거 데이터다.
+
 | 필드 | 의미 |
 |---|---|
 | `source_dataset` | 입력 데이터셋. 현재 `DynamoDB HISTORY#STATE` |

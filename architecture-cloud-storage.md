@@ -33,6 +33,20 @@ AWS cloud 저장소는 foundation이 소유하는 S3 bucket과 DynamoDB table을
 
 `raw/` metadata는 `factory_state`, `infra_state`, `image_snapshot` 모두 `hh` partition을 쓰지 않는다. DataProcessor가 만드는 `processed/` 계열은 모두 `hh` partition을 쓴다.
 
+각 prefix의 실제 read 경로는 다음과 같다.
+
+| Prefix | 누가 읽는가 | 언제 읽는가 |
+| --- | --- | --- |
+| `raw/` | 운영자, 재처리 스크립트 | 장애 원인 분석, DataProcessor 재실행 시 |
+| `processed/{factory_id}/state_snapshot/` | RiskAlertDispatcher | S3 ObjectCreated 이벤트 발생 즉시 |
+| `processed/cloud_infra/{fast,slow}/` | RiskAlertDispatcher, Daily Report | ObjectCreated 즉시, 매일 00:30 KST |
+| `processed/{factory_id}/{dataset}/` | Daily Report Lambdas | 매일 KST 기준 전날 시간별 집계 |
+| `processed_agg/` | 운영자, 향후 확장 | Dashboard는 DynamoDB GRAPH#5M을 우선 읽음 |
+| `image_snapshot/` | Dashboard API | 사용자가 Factory Detail에서 이미지 조회 시 |
+| `reports/daily/` | Dashboard Reports API | 사용자가 Reports 탭 접근 시 |
+
+Dashboard 일반 조회(fleet/factory/cloud infra 상태)는 S3를 직접 읽지 않고 DynamoDB read model을 사용한다. S3는 TTL 이후 장기 보존, 감사, 보고서 생성, 이미지 조회처럼 DynamoDB로 해결할 수 없는 경우에 한해 읽힌다.
+
 ---
 
 ## S3 Lifecycle

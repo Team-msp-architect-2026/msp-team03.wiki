@@ -170,6 +170,8 @@ reports/daily/yyyy=YYYY/mm=MM/dd=DD/cloud-infra/
 Factory와 Cloud Infra는 최종 `report.md` 계약은 공유하지만 입력 schema, reducer,
 prompt, renderer, validation은 분리되어 있다.
 
+분리한 이유는 두 도메인의 입력 구조와 서술 맥락이 근본적으로 다르기 때문이다. Factory 보고서는 센서 이상, AI 이벤트, K8s workload 장애처럼 물리 현장과 edge 플랫폼 상태를 다룬다. Cloud 보고서는 ECS/ALB 가용성, Lambda 오류율, EKS 노드 상태처럼 AWS managed service 운영 상태를 다룬다. 같은 reducer와 prompt를 쓰면 두 도메인의 특이점을 하나의 조건 분기로 처리해야 하고, Bedrock에 전달하는 context 구조도 타협된 형태가 된다. branch를 분리해 각자 최적화된 집계와 프롬프트를 유지한다.
+
 ## Bedrock 생성과 검증
 
 Bedrock은 S3 raw 객체나 하루치 processed 객체를 직접 받지 않는다. Daily merge가 만든
