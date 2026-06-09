@@ -1,4 +1,4 @@
-# 🚀 운영 — 통합 Build/Destroy
+# 운영 — 통합 Build/Destroy
 
 > 계층별 소유권과 보존 경계를 기준으로 Foundation, IoT, Hub, data-pipeline, reporting, Dashboard, Spoke를 생성·삭제하는 표준 순서다.
 

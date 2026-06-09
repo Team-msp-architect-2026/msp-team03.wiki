@@ -1,7 +1,7 @@
 # Daily Report Generator
 
 기준일: 2026-06-09  
-구현 위치: `merge/apps/daily-report-generator/`
+구현 위치: `apps/daily-report-generator/`
 
 ## 역할
 

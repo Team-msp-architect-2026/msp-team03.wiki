@@ -1,10 +1,10 @@
-# 🧠 핵심 개념 — 위험 관제 구조
+# 핵심 개념 — 위험 관제 구조
 
 > 물리 공장의 안전 상태를 디지털 지표로 복제해 중앙에서 비교·관제하는 Aegis-Pi의 핵심 개념을 정리한다.
 
 ---
 
-## 🏭 위험 관제란
+## 위험 관제란
 
 Aegis-Pi의 핵심은 **물리 공장의 현재 안전 상태를 Safety Score로 실시간 복제하고, 여러 공장을 하나의 관제 화면에서 비교**할 수 있게 만드는 것이다.
 
@@ -30,7 +30,7 @@ infra_state 수신 300초 초과      ->      pipeline_status_outage gate
 
 ---
 
-## 📌 Safe-Edge에서 Aegis-Pi로
+## Safe-Edge에서 Aegis-Pi로
 
 Safe-Edge는 단일 factory-a의 현장 운영을 위한 시스템이었다.
 
@@ -65,7 +65,7 @@ Hub/Spoke 제어 평면과 데이터/대시보드 평면은 역할을 분리한�
 
 ---
 
-## 🏭 운영형 Spoke vs 테스트베드형 Spoke
+## 운영형 Spoke vs 테스트베드형 Spoke
 
 | 구분 | 대상 | 입력 방식 | 목적 |
 |---|---|---|---|
@@ -76,7 +76,7 @@ Hub/Spoke 제어 평면과 데이터/대시보드 평면은 역할을 분리한�
 
 ---
 
-## 🆚 단순 모니터링과의 차이
+## 단순 모니터링과의 차이
 
 | 항목 | 일반 모니터링 | Aegis-Pi 위험 관제 |
 |---|---|---|
@@ -89,7 +89,7 @@ Hub/Spoke 제어 평면과 데이터/대시보드 평면은 역할을 분리한�
 
 ---
 
-## 🔗 구성 요소 관계
+## 구성 요소 관계
 
 ```text
 Data Processor
@@ -105,6 +105,6 @@ Data Processor는 현재 상태와 이벤트별 처리 결과를 만든다. Grap
 ---
 
 > **관련 문서**
-> - [📊 Safety Score 모델](concept-risk-score)
-> - [⚙️ Data Processor](component-data-processor)
-> - [⚙️ Graph Aggregator](component-graph-aggregator)
+> - [Safety Score 모델](concept-risk-score)
+> - [Data Processor](component-data-processor)
+> - [Graph Aggregator](component-graph-aggregator)

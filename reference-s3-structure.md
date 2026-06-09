@@ -10,7 +10,7 @@
 | --- | --- |
 | Bucket | `aegis-bucket-data` |
 | Region | `ap-south-1` |
-| Owner | `merge/infra/foundation` |
+| Owner | `infra/foundation` |
 | Public access | block public access |
 | Object ownership | BucketOwnerEnforced |
 | Default encryption | SSE-S3 `AES256` |

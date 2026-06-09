@@ -1,10 +1,10 @@
-# ⚙️ 컴포넌트 — Graph Aggregator
+# 컴포넌트 — Graph Aggregator
 
 > GraphAggregator5m은 DynamoDB `HISTORY#STATE` snapshot을 완료된 5분 bucket 단위로 집계해 Dashboard 그래프 read model을 만드는 별도 Lambda다.
 
 ---
 
-## 🎯 역할
+## 역할
 
 Data Processor는 메시지별 현재 상태와 `HISTORY#STATE` snapshot을 만든다. GraphAggregator5m은 이 snapshot들을 읽어 Dashboard가 빠르게 그릴 수 있는 5분 집계 데이터를 생성한다.
 
@@ -20,10 +20,10 @@ EventBridge Scheduler (rate 5 minutes)
 
 ---
 
-## 📦 구현 위치
+## 구현 위치
 
 ```text
-merge/apps/graph-metrics-aggregator/
+apps/graph-metrics-aggregator/
 ├── lambda_function.py
 └── aggregator/
     ├── bucket.py
@@ -35,12 +35,12 @@ merge/apps/graph-metrics-aggregator/
 Terraform 배포 정의:
 
 ```text
-merge/infra/data-pipeline/graph_aggregator_lambda.tf
+infra/data-pipeline/graph_aggregator_lambda.tf
 ```
 
 ---
 
-## 🪣 Bucket 기준
+## Bucket 기준
 
 스케줄 실행 시 기본 동작은 현재 시각이 속한 진행 중 bucket이 아니라 **닫힌 bucket**을 처리하는 것이다.
 
@@ -55,7 +55,7 @@ bucket_end   = bucket_start + 5 minutes - 1ms
 
 ---
 
-## 📥 입력
+## 입력
 
 GraphAggregator5m은 factory별 DynamoDB history window를 query한다.
 
@@ -69,7 +69,7 @@ sk between HISTORY#STATE#{bucket_start}
 
 ---
 
-## 📤 출력
+## 출력
 
 ### DynamoDB
 
@@ -92,7 +92,7 @@ S3 object는 DynamoDB graph item과 같은 내용을 담되, DynamoDB key와 TTL
 
 ---
 
-## 📊 집계 영역
+## 집계 영역
 
 | 영역 | 집계 필드 | 방식 |
 |---|---|---|
@@ -107,7 +107,7 @@ S3 object는 DynamoDB graph item과 같은 내용을 담되, DynamoDB key와 TTL
 
 ---
 
-## 🧪 Quality와 Sample Count
+## Quality와 Sample Count
 
 `quality`는 그래프가 정상 수집 구간인지 판단하기 위한 메타데이터다.
 
@@ -128,7 +128,7 @@ GraphAggregator5m은 빈 bucket도 `GRAPH#5M` item으로 쓸 수 있다. 이 경
 
 ---
 
-## ⏱️ Stale 관측 처리
+## Stale 관측 처리
 
 Data Processor refresh가 만든 `HISTORY#STATE`에는 마지막 sensor/infra payload가 오래된 값일 수 있다. GraphAggregator5m은 payload의 `source_timestamp`가 bucket 안에 있을 때만 sensor/AI/infra 관측값으로 집계한다.
 
@@ -136,7 +136,7 @@ Data Processor refresh가 만든 `HISTORY#STATE`에는 마지막 sensor/infra pa
 
 ---
 
-## 🚫 Pipeline Status와의 구분
+## Pipeline Status와의 구분
 
 GraphAggregator5m은 `pipeline_status`를 계산하지 않는다. freshness 상태는 Data Processor 내부 Pipeline Status Aggregator가 계산한다.
 
@@ -149,7 +149,7 @@ GraphAggregator5m은 `pipeline_status`를 계산하지 않는다. freshness 상�
 
 ---
 
-## ⚙️ 주요 환경 변수
+## 주요 환경 변수
 
 | 변수 | 기본값 | 의미 |
 |---|---|---|
@@ -164,6 +164,6 @@ GraphAggregator5m은 `pipeline_status`를 계산하지 않는다. freshness 상�
 ---
 
 > **관련 문서**
-> - [⚙️ Data Processor](component-data-processor)
-> - [⚙️ Pipeline Status Aggregator](component-pipeline-status-aggregator)
-> - [💾 데이터 생명주기](architecture-data-lifecycle)
+> - [Data Processor](component-data-processor)
+> - [Pipeline Status Aggregator](component-pipeline-status-aggregator)
+> - [데이터 생명주기](architecture-data-lifecycle)

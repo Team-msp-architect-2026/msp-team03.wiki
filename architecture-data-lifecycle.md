@@ -4,14 +4,14 @@ Edge 로컬 저장소에서 AWS IoT Core, S3, DynamoDB, 보고서, 이미지 sna
 
 기준 코드:
 
-- `merge/docs/specs/data_storage_pipeline.md`
-- `merge/docs/ops/23_data_pipeline.md`
-- `merge/docs/ops/24_daily_factory_report.md`
-- `merge/docs/ops/26_dynamodb_key_model.md`
-- `merge/docs/ops/32_image_snapshot_pipeline.md`
-- `merge/apps/*/s3_writer.py`
-- `merge/infra/foundation/{s3,dynamodb}.tf`
-- `merge/infra/data-pipeline/variables.tf`
+- `docs/specs/data_storage_pipeline.md`
+- `docs/ops/23_data_pipeline.md`
+- `docs/ops/24_daily_factory_report.md`
+- `docs/ops/26_dynamodb_key_model.md`
+- `docs/ops/32_image_snapshot_pipeline.md`
+- `apps/*/s3_writer.py`
+- `infra/foundation/{s3,dynamodb}.tf`
+- `infra/data-pipeline/variables.tf`
 
 ---
 
@@ -151,7 +151,7 @@ DynamoDB TTL과 S3 lifecycle은 다른 정책이다.
 
 ## 소유권
 
-`aegis-bucket-data` S3 bucket과 `AEGIS-DynamoDB-FactoryStatus` DynamoDB table은 `merge/infra/foundation`이 생성하고 소유한다. `data-pipeline`, `reporting`, `dashboard` 계층은 이 foundation 리소스를 참조해서 쓰거나 읽는다. 따라서 Dashboard/EKS/reporting stack을 destroy해도 데이터 bucket/table의 소유권은 foundation에 남는다.
+`aegis-bucket-data` S3 bucket과 `AEGIS-DynamoDB-FactoryStatus` DynamoDB table은 `infra/foundation`이 생성하고 소유한다. `data-pipeline`, `reporting`, `dashboard` 계층은 이 foundation 리소스를 참조해서 쓰거나 읽는다. 따라서 Dashboard/EKS/reporting stack을 destroy해도 데이터 bucket/table의 소유권은 foundation에 남는다.
 
 ---
 

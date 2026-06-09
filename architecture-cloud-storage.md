@@ -8,8 +8,8 @@ AWS cloud 저장소는 foundation이 소유하는 S3 bucket과 DynamoDB table을
 
 | 리소스 | 이름 | 생성 위치 | 역할 |
 | --- | --- | --- | --- |
-| S3 bucket | `aegis-bucket-data` | `merge/infra/foundation/s3.tf` | raw, processed, image_snapshot, reports 저장 |
-| DynamoDB table | `AEGIS-DynamoDB-FactoryStatus` | `merge/infra/foundation/dynamodb.tf` | LATEST, HISTORY, GRAPH, CLOUD, ALERT read model |
+| S3 bucket | `aegis-bucket-data` | `infra/foundation/s3.tf` | raw, processed, image_snapshot, reports 저장 |
+| DynamoDB table | `AEGIS-DynamoDB-FactoryStatus` | `infra/foundation/dynamodb.tf` | LATEST, HISTORY, GRAPH, CLOUD, ALERT read model |
 
 `data-pipeline`, `reporting`, `dashboard`는 foundation 리소스를 참조한다. bucket/table 소유권은 foundation에 남는다.
 
@@ -80,7 +80,7 @@ S3 object는 장기 보존/감사/보고서 근거다. Dashboard current state�
 | `ALERT#{scope}` | `{severity}#{reason}#{status}` | 7일 | RiskAlertDispatcher | RiskAlertDispatcher | Slack cooldown/dedupe |
 | `ALERT#{scope}` | `OBSERVATION#{severity}#{reason}#{status}` | 7일 | RiskAlertDispatcher | RiskAlertDispatcher | 연속 관측 확인 |
 
-TTL 값은 `merge/infra/data-pipeline/variables.tf`와 각 Lambda 환경변수 주입을 기준으로 한다.
+TTL 값은 `infra/data-pipeline/variables.tf`와 각 Lambda 환경변수 주입을 기준으로 한다.
 
 ```text
 dynamodb_history_ttl_hours = 2
@@ -132,8 +132,7 @@ sk = LATEST
 
 FastCollector가 `fast`, `fast_updated_at`, `overall_status`를 갱신하고 SlowCollector가 `slow`, `slow_updated_at`, `overall_status`를 갱신한다. Dashboard는 AWS service API를 직접 반복 조회하지 않고 이 item을 읽는다.
 
-### ALERT#
-
+### ALERT# 
 `ALERT#` item은 Slack 발송 장기 이력이 아니다. stale snapshot 중복 처리, cooldown, cloud warning 연속 관측 확인을 위한 상태 저장소다. 7일 TTL 이후 자동 삭제된다.
 
 ---

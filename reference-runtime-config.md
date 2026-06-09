@@ -1,7 +1,6 @@
 # 참조 — runtime-config.yaml
 
 기준일: 2026-06-09
-구현 기준: `/home/vicbear/Aegis-merge/merge`
 
 `configs/runtime/runtime-config.yaml`은 원본 Aegis-Pi/Dashboard 설계에서 사용한
 런타임 설정 초안이다. 현재 통합본에는 이 파일이 없으며, Lambda DataProcessor와
@@ -12,8 +11,8 @@ Terraform 배포 값은 이 YAML을 자동으로 읽지 않는다.
 | 위치 | 존재 여부 | 현재 의미 |
 | --- | --- | --- |
 | `merge/configs/runtime/runtime-config.yaml` | 없음 | 통합본 런타임 입력이 아님 |
-| `Aegis-pi/configs/runtime/runtime-config.yaml` | 있음 | 원본 Aegis-Pi 기준 최신 참조 초안 |
-| `dashboard_vpc/configs/runtime/runtime-config.yaml` | 있음 | Dashboard 원본에 복사된 더 오래된 참조 초안 |
+| 원본 Edge 저장소 (통합 전) | 있음 | 원본 Aegis-Pi 기준 최신 참조 초안 |
+| 원본 Dashboard 저장소 (통합 전) | 있음 | Dashboard 원본에 복사된 더 오래된 참조 초안 |
 
 따라서 Wiki에서 runtime-config 값을 설명할 때는 “현재 Lambda에 연결된 설정”이 아니라
 “원본 참조 설정”으로 표현한다.
@@ -22,7 +21,7 @@ Terraform 배포 값은 이 YAML을 자동으로 읽지 않는다.
 
 | 영역 | 실제 기준 |
 | --- | --- |
-| Safety Score 가중치/threshold | `merge/apps/data-processor/processor/risk.py`의 코드 상수 |
+| Safety Score 가중치/threshold | `apps/data-processor/processor/risk.py`의 코드 상수 |
 | HISTORY TTL | Terraform `dynamodb_history_ttl_hours`, Lambda env `HISTORY_TTL_HOURS`, 기본 2h |
 | GRAPH TTL | Terraform `graph_bucket_ttl_hours`, Lambda env `GRAPH_TTL_HOURS`, 기본 48h |
 | Factory freshness refresh 대상 | Terraform `data_processor_factory_ids`, 기본 `factory-a,factory-b,factory-c` |
@@ -30,11 +29,11 @@ Terraform 배포 값은 이 YAML을 자동으로 읽지 않는다.
 | Snapshot presigner token | Terraform `snapshot_presigner_shared_token`, 기본 empty로 token auth 비활성화 |
 | Slack webhook | Secrets Manager 또는 SSM SecureString 이름/ARN. 실제 URL 값은 문서화하지 않음 |
 | Dashboard backend | ECS task environment와 Secrets Manager secret injection |
-| Reporting | `merge/infra/reporting/variables.tf`와 Lambda env. Bedrock 기본값은 Claude 3 Sonnet |
+| Reporting | `infra/reporting/variables.tf`와 Lambda env. Bedrock 기본값은 Claude 3 Sonnet |
 
 ## 원본 YAML의 구조
 
-`Aegis-pi/configs/runtime/runtime-config.yaml`의 최상위 구조는 다음과 같다.
+원본 Edge 저장소의 `runtime-config.yaml` 최상위 구조는 다음과 같다.
 
 ```yaml
 metadata:
@@ -55,9 +54,9 @@ factories:
   factory-c: {}
 ```
 
-`dashboard_vpc/` 쪽 사본은 `updated_at: "2026-05-06"`이고 Factory B/C 상태가
+원본 Dashboard 저장소의 사본은 `updated_at: "2026-05-06"`이고 Factory B/C 상태가
 `planned`로 남아 있다. 현재 Wiki의 Factory B/C 설명은 이 오래된 사본이 아니라
-통합본과 운영 이력을 기준으로 한다.
+이 저장소와 운영 이력을 기준으로 한다.
 
 ## 원본 YAML의 Risk 기준
 
@@ -101,7 +100,7 @@ Factory B/C를 실제 공장 생산 데이터로 설명하지 않는다.
 
 ## Telemetry 값과 민감정보 경계
 
-원본 YAML에는 region, S3 bucket, IoT topic root, AMP alias 같은 식별자가 들어 있다.
+원본 YAML에는 region, S3 bucket, IoT topic root, AMP alias 같은 식별자가 들어 있다 (통합 전 참조값).
 현재 문서에서는 다음 원칙을 적용한다.
 
 | 항목 | 문서화 기준 |
@@ -115,7 +114,7 @@ Factory B/C를 실제 공장 생산 데이터로 설명하지 않는다.
 
 ## Lambda 미연결 제한
 
-현재 `merge/apps/data-processor/README.md`도 runtime-config가 아직 Lambda package 또는
+현재 `apps/data-processor/README.md`도 runtime-config가 아직 Lambda package 또는
 배포 입력으로 연결되지 않았다고 설명한다. 이 제한 때문에 다음을 현재 동작으로 쓰지
 않는다.
 

@@ -6,10 +6,10 @@
 | 결정일 | 2026-05-09 (통합 아키텍처 기준 문서화일) |
 | 현재 유효 여부 | 유효, 단 리소스 목록은 현재 Terraform 기준으로 갱신 |
 | Superseded 관계 | DynamoDB 소유권은 2026-05-21 `0021-dynamodb-to-foundation`이 후속 확장 |
-| 구현 근거 | `merge/infra/foundation/`, `merge/infra/hub/`, build/destroy scripts |
-| 검증 근거 | `merge/docs/ops/14_hub_run_commands.md`, Hub-only rebuild 검증 기록 |
+| 구현 근거 | `infra/foundation/`, `infra/hub/`, build/destroy scripts |
+| 검증 근거 | `docs/ops/14_hub_run_commands.md`, Hub-only rebuild 검증 기록 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `merge/docs/merge/adr-conflicts.md`의 통합 이력을 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/merge/adr-conflicts.md`의 통합 이력을 따른다.
 
 ---
 

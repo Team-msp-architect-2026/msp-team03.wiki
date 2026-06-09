@@ -1,12 +1,12 @@
 # Dashboard Backend 컴포넌트
 
-> `merge/apps/dashboard-backend` FastAPI Backend의 실행 위치, API surface, 저장소 의존성, readiness 기준을 정리한다.
+> `apps/dashboard-backend` FastAPI Backend의 실행 위치, API surface, 저장소 의존성, readiness 기준을 정리한다.
 
 ---
 
 ## 실행 위치
 
-Dashboard Backend는 `merge/infra/data-dashboard/ecs.tf`에서 ECS Fargate service로 실행된다.
+Dashboard Backend는 `infra/data-dashboard/ecs.tf`에서 ECS Fargate service로 실행된다.
 
 | 항목 | 현재 구현 |
 | --- | --- |

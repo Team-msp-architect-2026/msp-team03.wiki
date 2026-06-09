@@ -1,10 +1,10 @@
-# ⚙️ 컴포넌트 — Lambda Data Processor
+# 컴포넌트 — Lambda Data Processor
 
 > IoT Core가 전달한 canonical JSON을 정규화하고, Safety Score와 pipeline freshness를 계산해 DynamoDB/S3 read model을 갱신하는 Lambda다.
 
 ---
 
-## 🎯 역할
+## 역할
 
 Data Processor는 현재 데이터 플레인의 핵심 처리 단위다. 초기 설계에서 독립 컴포넌트로 나뉘었던 Risk Normalizer, Risk Score Engine, Pipeline Status Aggregator는 현재 모두 이 Lambda 내부 Python 모듈로 구현되어 있다.
 
@@ -25,10 +25,10 @@ Edge publisher / Dummy generator
 
 ---
 
-## 📦 구현 위치
+## 구현 위치
 
 ```text
-merge/apps/data-processor/
+apps/data-processor/
 ├── lambda_function.py
 └── processor/
     ├── envelope.py
@@ -51,7 +51,7 @@ merge/apps/data-processor/
 
 ---
 
-## 🔀 메시지 처리 흐름
+## 메시지 처리 흐름
 
 ### `factory_state`
 
@@ -97,7 +97,7 @@ parse envelope
 
 ---
 
-## 🔄 Freshness Refresh
+## Freshness Refresh
 
 Data Processor는 일반 IoT 메시지 외에 아래 action도 처리한다.
 
@@ -121,7 +121,7 @@ S3 processed/{factory_id}/state_snapshot/
 
 ---
 
-## 🗄️ DynamoDB 저장 계약
+## DynamoDB 저장 계약
 
 | 항목 | pk | sk | 보존 |
 |---|---|---|---|
@@ -134,7 +134,7 @@ S3 processed/{factory_id}/state_snapshot/
 
 ---
 
-## 💾 S3 Processed 출력
+## S3 Processed 출력
 
 ```text
 processed/{factory_id}/factory_state/yyyy={YYYY}/mm={MM}/dd={DD}/hh={HH}/{message_id}.json
@@ -148,7 +148,7 @@ S3 `state_snapshot`은 DynamoDB `HISTORY#STATE`와 같은 상태 snapshot이지�
 
 ---
 
-## 🚫 GraphAggregator5m과의 구분
+## GraphAggregator5m과의 구분
 
 Data Processor는 개별 메시지와 freshness refresh를 처리한다. 5분 그래프 집계는 이 Lambda가 아니라 별도 `GraphAggregator5m` Lambda가 담당한다.
 
@@ -162,7 +162,7 @@ Data Processor는 개별 메시지와 freshness refresh를 처리한다. 5분 �
 ---
 
 > **관련 문서**
-> - [📊 Safety Score 모델](concept-risk-score)
-> - [⚙️ Risk Normalizer](component-risk-normalizer)
-> - [⚙️ Pipeline Status Aggregator](component-pipeline-status-aggregator)
-> - [⚙️ Graph Aggregator](component-graph-aggregator)
+> - [Safety Score 모델](concept-risk-score)
+> - [Risk Normalizer](component-risk-normalizer)
+> - [Pipeline Status Aggregator](component-pipeline-status-aggregator)
+> - [Graph Aggregator](component-graph-aggregator)

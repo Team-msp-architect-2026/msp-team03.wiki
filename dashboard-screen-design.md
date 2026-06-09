@@ -1,6 +1,6 @@
 # Dashboard 화면 설계
 
-> 오래된 Grafana wireframe이 아니라 `merge/apps/dashboard-web/src`의 실제 구현
+> 오래된 Grafana wireframe이 아니라 `apps/dashboard-web/src`의 실제 구현
 > 화면을 기준으로 정리한다. 현장 Grafana는 별도 운영 화면이며 이 SPA의 route가
 > 아니다.
 

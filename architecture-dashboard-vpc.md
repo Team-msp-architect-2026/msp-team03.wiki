@@ -1,6 +1,6 @@
 # Dashboard VPC 설계
 
-> Data/Dashboard 영역의 현재 구현 기준 아키텍처를 정리한다. 이 문서는 `merge/infra/data-dashboard*` Terraform root와 `merge/apps/dashboard-backend` FastAPI 구현을 기준으로 한다.
+> Data/Dashboard 영역의 현재 구현 기준 아키텍처를 정리한다. 이 문서는 `infra/data-dashboard*` Terraform root와 `apps/dashboard-backend` FastAPI 구현을 기준으로 한다.
 
 ---
 
@@ -28,9 +28,9 @@ Data/Dashboard VPC와 Control/Management VPC는 네트워크로 직접 연결하
 
 | Root | 성격 | 주요 리소스 |
 | --- | --- | --- |
-| `merge/infra/data-dashboard/` | runtime, 재생성 가능 | VPC, subnet, NAT, ALB, ECS Fargate, RDS, Redis, Lambda notifier, VPC endpoint, API DNS |
-| `merge/infra/data-dashboard-permanent/` | 영구 자원 | Cognito, ECR, S3 Web bucket, CloudFront, CloudFront ACM, `aegis-daily-report`, GitHub OIDC |
-| `merge/infra/data-dashboard-dns/` | 영구 DNS | Route53 hosted zone |
+| `infra/data-dashboard/` | runtime, 재생성 가능 | VPC, subnet, NAT, ALB, ECS Fargate, RDS, Redis, Lambda notifier, VPC endpoint, API DNS |
+| `infra/data-dashboard-permanent/` | 영구 자원 | Cognito, ECR, S3 Web bucket, CloudFront, CloudFront ACM, `aegis-daily-report`, GitHub OIDC |
+| `infra/data-dashboard-dns/` | 영구 DNS | Route53 hosted zone |
 
 `data-dashboard/` root는 permanent root의 remote state를 읽어 Cognito, S3 Web, CloudFront, ECR, daily report table 정보를 사용한다. DNS hosted zone은 destroy/apply 주기와 분리된다.
 

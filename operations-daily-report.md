@@ -20,7 +20,6 @@
 - 선택한 Bedrock model이 `ap-south-1`에서 호출 가능해야 한다.
 
 ```bash
-cd /home/vicbear/Aegis-merge/merge
 scripts/build/build-reporting.sh [MFA_OTP]
 ```
 
@@ -90,7 +89,7 @@ Bedrock `AccessDenied`이면 다음을 분리해 확인한다.
 State machine ARN은 Terraform output으로 가져온다.
 
 ```bash
-cd /home/vicbear/Aegis-merge/merge/infra/reporting
+cd infra/reporting
 terraform output -raw state_machine_arn
 ```
 

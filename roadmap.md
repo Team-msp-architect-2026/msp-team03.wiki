@@ -1,14 +1,12 @@
 # 로드맵
 
 기준일: 2026-06-09
-기준 저장소: `merge/`
-
 이 문서는 Aegis-Pi의 제품·기술 진행 계획을 정리한다. Wiki 개편 작업 계획은
 [PLAN.md](PLAN.md)에서 관리한다.
 
 ## 현재 요약
 
-`merge/` 통합은 Phase 8까지 완료됐다. Data Pipeline, Graph, Reporting, Dashboard,
+Phase 8 통합이 완료됐다. Data Pipeline, Graph, Reporting, Dashboard,
 Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 테스트도 통과했다.
 남은 핵심은 통합본 의존성 설치 후 Dashboard 검증, Terraform provider validate 재실행,
 그리고 실제 AWS/K3s smoke test다.
@@ -40,9 +38,9 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | Data pipeline 원본 흐름 | 원본 기준 IoT -> S3/DynamoDB 검증 이력 있음 |
 | Reporting | 원본 기준 Bedrock/S3 산출물 검증 이력 있음 |
 | Dashboard VPC | 원본 기준 Backend/Web/Cloud Infra/RBAC/report 조회 운영 배포 이력 있음 |
-| `merge/` 통합본 전체 smoke | 아직 미실행 |
+| 통합본 전체 smoke | 아직 미실행 |
 
-운영 배포 이력과 `merge/` 통합본 검증은 구분한다. 통합본은 동일 기능을 담고 있지만,
+운영 배포 이력과 통합본 검증은 구분한다. 이 저장소 코드는 동일 기능을 담고 있지만,
 현재 환경에서 일부 의존성과 실환경 smoke test가 아직 남아 있다.
 
 ## 통합본 검증 잔여 사항

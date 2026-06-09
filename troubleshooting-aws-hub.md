@@ -1,4 +1,4 @@
-# 🐛 트러블슈팅 — AWS Hub
+# 트러블슈팅 — AWS Hub
 
 > Hub build/destroy 과정에서 발생한 AWS 관련 장애와 해결 방법을 정리한다.
 
@@ -239,5 +239,5 @@ aws logs tail /aws/lambda/AEGIS-Lambda-CloudInfraSlowCollector --since 10m
 ---
 
 > **관련 문서**
-> - [🚀 운영 — Hub 재시작](operations-hub-rebuild)
-> - [🏛️ ADR — Foundation / Hub 분리](adr-foundation-hub-split)
+> - [운영 — Hub 재시작](operations-hub-rebuild)
+> - [ADR — Foundation / Hub 분리](adr-foundation-hub-split)

@@ -89,7 +89,7 @@ factory-a Helm chart 기준:
 
 | 항목 | 값 |
 | --- | --- |
-| PVC template | `merge/charts/aegis-spoke/templates/outbox-pvc.yaml` |
+| PVC template | `charts/aegis-spoke/templates/outbox-pvc.yaml` |
 | mount path | `/var/lib/aegis/outbox` |
 | access mode | values의 `outbox.storage.accessModes` |
 | storageClassName | values의 `outbox.storage.storageClassName` |

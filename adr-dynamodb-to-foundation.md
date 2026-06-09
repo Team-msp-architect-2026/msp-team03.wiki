@@ -6,10 +6,10 @@
 | 결정일 | 2026-05-21 |
 | 현재 유효 여부 | 유효 |
 | Superseded 관계 | data-pipeline 소유 table 계획을 대체. Dashboard의 별도 factory-status table 계획도 기존 공식 table 참조 결정으로 대체됨 |
-| 구현 근거 | `merge/infra/foundation/dynamodb.tf`, data-pipeline/data-dashboard의 DynamoDB data source |
+| 구현 근거 | `infra/foundation/dynamodb.tf`, data-pipeline/data-dashboard의 DynamoDB data source |
 | 검증 근거 | Foundation output, DataProcessor/collector/alert/Dashboard의 동일 table 참조와 운영 read/write |
 
-> Wiki ADR 파일명은 유지한다. 통합 저장소에는 서로 다른 `0021`, `0022` 파일이 있으므로 번호만으로 식별하지 않고 `merge/docs/merge/adr-conflicts.md`와 파일명을 함께 본다.
+> Wiki ADR 파일명은 유지한다. 통합 저장소에는 서로 다른 `0021`, `0022` 파일이 있으므로 번호만으로 식별하지 않고 `docs/merge/adr-conflicts.md`와 파일명을 함께 본다.
 
 ---
 

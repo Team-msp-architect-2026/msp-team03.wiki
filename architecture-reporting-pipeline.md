@@ -1,7 +1,7 @@
 # Daily Reporting Pipeline 아키텍처
 
 기준일: 2026-06-09  
-구현 기준: `merge/infra/reporting/`, `merge/apps/daily-report-generator/`
+구현 기준: `infra/reporting/`, `apps/daily-report-generator/`
 
 ## 책임 경계
 

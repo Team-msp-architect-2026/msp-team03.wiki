@@ -1,6 +1,6 @@
 # IoT 데이터 계약
 
-> Edge data-plane이 AWS IoT Core로 전송하는 canonical JSON 계약이다. 코드 기준 source of truth는 `merge/apps/data-processor/processor/envelope.py`, `normalizer.py`, `merge/apps/edge-iot-publisher/edge_iot_publisher.py`다.
+> Edge data-plane이 AWS IoT Core로 전송하는 canonical JSON 계약이다. 코드 기준 source of truth는 `apps/data-processor/processor/envelope.py`, `normalizer.py`, `apps/edge-iot-publisher/edge_iot_publisher.py`다.
 
 ---
 

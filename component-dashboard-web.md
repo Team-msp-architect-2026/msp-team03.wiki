@@ -1,6 +1,6 @@
 # Dashboard Web
 
-> `merge/apps/dashboard-web`에 구현된 본사 관제용 React SPA의 구성과 데이터 흐름을 설명한다.
+> `apps/dashboard-web`에 구현된 본사 관제용 React SPA의 구성과 데이터 흐름을 설명한다.
 
 ## 기술 구성
 

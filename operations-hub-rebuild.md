@@ -1,4 +1,4 @@
-# 🚀 운영 — Hub 재구축
+# 운영 — Hub 재구축
 
 > Foundation, IoT, Spoke K3s, data-pipeline을 보존한 채 Hub EKS/VPC와 Hub platform만 재구축하는 표준 절차다.
 

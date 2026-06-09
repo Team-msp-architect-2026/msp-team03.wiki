@@ -1,10 +1,10 @@
-# ⚙️ 컴포넌트 — Risk Normalizer
+# 컴포넌트 — Risk Normalizer
 
 > 현재 Risk Normalizer는 독립 서비스가 아니라 Lambda Data Processor 내부의 `processor/normalizer.py` 모듈이다.
 
 ---
 
-## 🎯 역할
+## 역할
 
 Risk Normalizer는 IoT 메시지의 payload를 Safety Score 계산과 Dashboard 저장 계약에 맞는 공통 필드로 변환한다.
 
@@ -20,10 +20,10 @@ canonical JSON envelope
 
 ---
 
-## 📦 구현 위치
+## 구현 위치
 
 ```text
-merge/apps/data-processor/processor/normalizer.py
+apps/data-processor/processor/normalizer.py
 ```
 
 | 함수 | 입력 `source_type` | 출력 |
@@ -34,7 +34,7 @@ merge/apps/data-processor/processor/normalizer.py
 
 ---
 
-## 🏭 Factory State 정규화
+## Factory State 정규화
 
 `payload.sensor`와 `payload.ai_result`를 아래 필드로 변환한다.
 
@@ -55,7 +55,7 @@ merge/apps/data-processor/processor/normalizer.py
 
 ---
 
-## 🖥️ Infra State 정규화
+## Infra State 정규화
 
 `payload.heartbeat`, `cluster`, `node_summary`, `workload_summary`, `nodes`, `workloads`, `devices`를 통합한다.
 
@@ -73,7 +73,7 @@ merge/apps/data-processor/processor/normalizer.py
 
 ---
 
-## 🖼️ Image Snapshot 정규화
+## Image Snapshot 정규화
 
 이미지 이벤트는 binary가 아니라 참조 metadata로 정규화한다.
 
@@ -90,13 +90,13 @@ merge/apps/data-processor/processor/normalizer.py
 
 ---
 
-## 🚫 독립 배포 여부
+## 독립 배포 여부
 
-`apps/risk-normalizer/` 또는 별도 K8s 서비스 설명은 레거시 설계로 본다. 현재 배포 단위는 `data-processor` Lambda 하나이며, Terraform `infra/data-pipeline/lambda.tf`가 `merge/apps/data-processor` 디렉터리를 zip으로 패키징한다.
+`apps/risk-normalizer/` 또는 별도 K8s 서비스 설명은 레거시 설계로 본다. 현재 배포 단위는 `data-processor` Lambda 하나이며, Terraform `infra/data-pipeline/lambda.tf`가 `apps/data-processor` 디렉터리를 zip으로 패키징한다.
 
 ---
 
 > **관련 문서**
-> - [⚙️ Data Processor](component-data-processor)
-> - [⚙️ Risk Score Engine](component-risk-score-engine)
-> - [💾 데이터 생명주기](architecture-data-lifecycle)
+> - [Data Processor](component-data-processor)
+> - [Risk Score Engine](component-risk-score-engine)
+> - [데이터 생명주기](architecture-data-lifecycle)

@@ -1,8 +1,6 @@
 # 프로젝트 개요
 
 기준일: 2026-06-09
-기준 저장소: `merge/`
-
 Aegis-Pi Risk Twin은 Safe-Edge 기반 단일 공장 엣지 시스템을 멀티 공장 중앙 관제와
 클라우드 데이터 플레인으로 확장한 플랫폼이다. 목표는 공장이 장애를 겪더라도 로컬
 워크로드는 계속 동작하게 두고, 본사 관제자가 각 공장의 안전 상태, 데이터 최신성,
@@ -87,8 +85,8 @@ Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 
 ## 현재 통합본 검증 상태
 
-`merge/MERGE_TODO.md`는 Phase 8 통합 검증이 완료됐다고 기록한다. 다만
-`merge/docs/merge/phase8-integration-verification.md` 기준으로 다음은 아직 남아 있다.
+`MERGE_TODO.md`는 Phase 8 통합 검증이 완료됐다고 기록한다 (저장소 루트 참조). 다만
+`docs/merge/phase8-integration-verification.md` 기준으로 다음은 아직 남아 있다.
 
 | 항목 | 상태 |
 | --- | --- |

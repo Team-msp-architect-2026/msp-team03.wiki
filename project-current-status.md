@@ -1,17 +1,8 @@
 # 현재 구현 상태
 
 기준일: 2026-06-09<br>
-통합 프로젝트: `/home/vicbear/Aegis-merge/merge`<br>
 통합 상태: Phase 8 complete. 이후 Hub 재생성/Admin UI/factory-b 등록 이력이 추가됐으며,
 Dashboard/Data/Reporting 전체 end-to-end smoke test는 별도 검증 대기
-
-## Source Revision
-
-| Source | Revision | 상태 |
-| --- | --- | --- |
-| `Aegis-pi/` | `a9fb5ab` | Phase 0 기준 clean |
-| `dashboard_vpc/` | `0a567cd` | Phase 0 기준 clean |
-| `merge/` | Phase 8 통합 산출물 | Git commit이 아니라 통합 작업 디렉터리 기준 |
 
 ## Factory A
 
@@ -21,7 +12,7 @@ Dashboard/Data/Reporting 전체 end-to-end smoke test는 별도 검증 대기
 | 데이터 생산 | 구현 완료 | `factory-a-log-adapter`가 InfluxDB/Kubernetes 상태를 canonical JSON으로 변환 |
 | 송신 경로 | 구현 완료 | Longhorn PVC outbox와 `edge-iot-publisher` Pod를 통해 AWS IoT Core로 MQTT 송신 |
 | Image snapshot | 구현 완료 | `snapshot-uploader`가 presigned URL을 받아 S3 `image_snapshot/`에 binary를 업로드하고 metadata event를 남김 |
-| 통합본 검증 | 대기 | `merge/` 기준 재배포와 end-to-end smoke test는 별도 실행 필요 |
+| 통합본 검증 | 대기 | 이 저장소 기준 재배포와 end-to-end smoke test는 별도 실행 필요 |
 
 ## Factory B/C
 

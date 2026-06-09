@@ -32,7 +32,7 @@ AI snapshot mount를 Longhorn RWO PVC에서 node-local hostPath로 바꾼 뒤 AI
 
 ### 실측 결과
 
-`merge/docs/ops/09_failover_failback_test_results.md`에 기록된 범위:
+`docs/ops/09_failover_failback_test_results.md`에 기록된 범위:
 
 | 시험 | 관측 결과 |
 | --- | --- |

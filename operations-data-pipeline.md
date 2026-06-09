@@ -1,4 +1,4 @@
-# 🚀 운영 — Data Pipeline
+# 운영 — Data Pipeline
 
 > IoT Rule, DataProcessor, refresh, graph aggregation, cloud collectors, alert dispatcher, SnapshotPresigner를 `infra/data-pipeline` 한 root에서 운영한다. S3와 DynamoDB 자체는 Foundation 소유다.
 

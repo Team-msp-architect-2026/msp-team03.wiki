@@ -6,10 +6,10 @@
 | 결정일 | 2026-05-09 (통합 아키텍처 기준 문서화일) |
 | 현재 유효 여부 | 유효 |
 | Superseded 관계 | 없음. 2026-05-21 이후 IoT Rule은 S3 raw와 DataProcessor Lambda를 함께 호출하도록 확장 |
-| 구현 근거 | `merge/infra/data-pipeline/iot_rule.tf`, `merge/charts/aegis-spoke/`, edge publisher 구현 |
-| 검증 근거 | `merge/docs/ops/23_data_pipeline.md`, Factory A/B/C raw·processed 적재 검증 |
+| 구현 근거 | `infra/data-pipeline/iot_rule.tf`, `charts/aegis-spoke/`, edge publisher 구현 |
+| 검증 근거 | `docs/ops/23_data_pipeline.md`, Factory A/B/C raw·processed 적재 검증 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `merge/docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/merge/adr-conflicts.md`를 따른다.
 
 ---
 

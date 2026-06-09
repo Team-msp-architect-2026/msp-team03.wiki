@@ -1,10 +1,10 @@
-# 📊 핵심 개념 — Safety Score 모델
+# 핵심 개념 — Safety Score 모델
 
 > 공장별 안전 수준을 정량화하는 Safety Score의 입력, 가중치, gate, 판정 기준을 정리한다.
 
 ---
 
-## 🎯 Safety Score란
+## Safety Score란
 
 현재 구현의 점수는 **높을수록 안전**하다. 코드에서는 `risk.score`라는 필드명을 유지하지만, 의미는 위험 점수가 아니라 Safety Score다.
 
@@ -26,9 +26,9 @@ factory_state + infra_state + pipeline_status
 
 ---
 
-## ⚖️ 입력 지표와 가중치
+## 입력 지표와 가중치
 
-`merge/apps/data-processor/processor/risk.py` 기준 현재 활성 지표는 10개다.
+`apps/data-processor/processor/risk.py` 기준 현재 활성 지표는 10개다.
 
 | 지표 | 가중치 | 입력 출처 | 기준 |
 |---|---:|---|---|
@@ -45,7 +45,7 @@ factory_state + infra_state + pipeline_status
 
 ---
 
-## 🧮 Weighted Contribution
+## Weighted Contribution
 
 각 지표는 먼저 0.0~1.0 사이의 위험 비율로 변환된다. 그 다음 지표 가중치와 곱해 `contribution`이 된다.
 
@@ -58,7 +58,7 @@ base_score = max(0, 100 - sum(contribution))
 
 ---
 
-## 🧱 Base Score와 Base Level
+## Base Score와 Base Level
 
 `base_score`는 weighted contribution만 반영한 1차 점수다. `base_level`은 이 점수만으로 판정한 상태다.
 
@@ -66,7 +66,7 @@ base_score = max(0, 100 - sum(contribution))
 
 ---
 
-## 🚧 Gate
+## Gate
 
 Gate는 특정 조건이 발생했을 때 점수 상한을 강제로 낮추는 규칙이다. 단순 가중 합산으로는 놓칠 수 있는 치명 조건을 반영한다.
 
@@ -87,7 +87,7 @@ Gate는 특정 조건이 발생했을 때 점수 상한을 강제로 낮추는 �
 
 ---
 
-## 🧢 Final Score Cap
+## Final Score Cap
 
 최종 점수는 아래 순서로 cap된다.
 
@@ -100,7 +100,7 @@ Gate는 특정 조건이 발생했을 때 점수 상한을 강제로 낮추는 �
 
 ---
 
-## 🔎 Top Causes
+## Top Causes
 
 출력의 `top_causes`는 관제 화면이 “왜 점수가 떨어졌는지” 보여주기 위한 상위 원인 목록이다.
 
@@ -121,7 +121,7 @@ Gate는 특정 조건이 발생했을 때 점수 상한을 강제로 낮추는 �
 
 ---
 
-## 🔧 Runtime Config 제한
+## Runtime Config 제한
 
 `configs/runtime/runtime-config.yaml`에는 weight, threshold, factory override 초안이 있지만 현재 Lambda package에는 연결되어 있지 않다. 실제 계산은 `processor/risk.py`의 하드코딩 상수로 수행된다.
 
@@ -130,6 +130,6 @@ Gate는 특정 조건이 발생했을 때 점수 상한을 강제로 낮추는 �
 ---
 
 > **관련 문서**
-> - [🧠 위험 관제 구조](concept-risk-monitoring)
-> - [⚙️ Data Processor](component-data-processor)
-> - [⚙️ Risk Score Engine](component-risk-score-engine)
+> - [위험 관제 구조](concept-risk-monitoring)
+> - [Data Processor](component-data-processor)
+> - [Risk Score Engine](component-risk-score-engine)

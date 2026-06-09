@@ -9,7 +9,7 @@
 | 계층 | 목적 | Source |
 | --- | --- | --- |
 | Storage model | 수집/처리/조회 저장소의 물리 key와 보존 단위 | DynamoDB, S3, RDS |
-| API model | FastAPI endpoint가 반환하는 JSON/Markdown shape | `merge/apps/dashboard-backend/routers`, `services` |
+| API model | FastAPI endpoint가 반환하는 JSON/Markdown shape | `apps/dashboard-backend/routers`, `services` |
 | UI model | Dashboard 화면이 카드, 차트, timeline, report로 소비하는 형태 | Dashboard Web |
 
 Dashboard는 준실시간 관제 화면이다. 상태를 빠르게 보여주지만 실시간 제어 명령 모델을 포함하지 않는다.

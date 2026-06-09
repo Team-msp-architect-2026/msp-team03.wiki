@@ -5,7 +5,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 플랫폼이다.
 
 기준일: 2026-06-09<br>
-구현 기준: `/home/vicbear/Aegis-merge/merge` Phase 8 통합본
+기준: Phase 8 통합본
 
 ## 대표 아키텍처
 
@@ -55,7 +55,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 
 | 구분 | 상태 | 근거 |
 | --- | --- | --- |
-| `merge/` 통합 | 통합 완료 | `MERGE_NOTES.md`, `MERGE_TODO.md` Phase 8 complete |
+| Phase 8 통합 | 통합 완료 | `MERGE_NOTES.md`, `MERGE_TODO.md` Phase 8 complete |
 | Factory A baseline | 배포 검증 완료 | Safe-Edge K3s, failover/failback, Hub-Spoke 연결 이력 |
 | Factory B/C testbed | 배포 검증 완료 이력 있음 | dummy generator, hostPath outbox, IoT Core/S3 raw 분리 적재 이력. Phase 8 이후 factory-b 재등록 및 sync 검증 이력 있음 |
 | Data pipeline | 구현 완료 및 배포 검증 완료 이력 있음 | DataProcessor, GraphAggregator5m, CloudInfra collector, RiskAlertDispatcher 코드와 운영 문서 |

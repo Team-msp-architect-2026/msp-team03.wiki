@@ -1,4 +1,4 @@
-# 🚀 운영 — Data Dashboard
+# 운영 — Data Dashboard
 
 > Dashboard는 DNS, permanent, runtime 세 Terraform root로 분리한다. 일반적인 비용 절감 삭제는 runtime만 대상으로 한다.
 

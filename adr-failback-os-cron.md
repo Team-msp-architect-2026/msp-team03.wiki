@@ -7,9 +7,9 @@
 | 현재 유효 여부 | 유효 |
 | Superseded 관계 | Kubernetes CronJob 기반 failback 계획을 대체 |
 | 구현 근거 | master의 `/usr/local/sbin/safe-edge-failback.sh`와 OS cron |
-| 검증 근거 | `merge/docs/ops/09_failover_failback_test_results.md`, failback log의 `SKIP` 및 worker2 복귀 확인 |
+| 검증 근거 | `docs/ops/09_failover_failback_test_results.md`, failback log의 `SKIP` 및 worker2 복귀 확인 |
 
-> Wiki ADR 파일명은 유지한다. `0002` 충돌/통합 이력은 `merge/docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. `0002` 충돌/통합 이력은 `docs/merge/adr-conflicts.md`를 따른다.
 
 ---
 

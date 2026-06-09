@@ -6,10 +6,10 @@
 | 결정일 | 2026-05-09 (VPC 분리 기준 문서화일) |
 | 현재 유효 여부 | VPC/제어망 분리는 유효. 서버리스 Dashboard API 초안은 superseded |
 | Superseded 관계 | Dashboard API runtime은 2026-05-15 ADR 0007 초안 후 2026-05-18 ADR 0012 ECS Fargate로 대체 |
-| 구현 근거 | `merge/infra/data-dashboard/`, `data-dashboard-permanent/`, `data-dashboard-dns/`, FastAPI Backend |
+| 구현 근거 | `infra/data-dashboard/`, `data-dashboard-permanent/`, `data-dashboard-dns/`, FastAPI Backend |
 | 검증 근거 | Dashboard Web/API 배포, `/healthz`, ECS rollout과 Backend/Web test 기록 |
 
-> Wiki ADR 파일명은 유지한다. `0007`, `0012` 등 번호 충돌 가능성은 `merge/docs/merge/adr-conflicts.md`의 파일명별 이력으로 식별한다.
+> Wiki ADR 파일명은 유지한다. `0007`, `0012` 등 번호 충돌 가능성은 `docs/merge/adr-conflicts.md`의 파일명별 이력으로 식별한다.
 
 ---
 

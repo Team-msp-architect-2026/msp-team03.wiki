@@ -7,9 +7,9 @@
 | 현재 유효 여부 | 유효 |
 | Superseded 관계 | Longhorn RWO snapshot PVC 계획을 대체. 2026-06-08 S3 snapshot uploader가 장기 보존 경로를 후속 추가 |
 | 구현 근거 | Factory A AI workload의 `/var/lib/safe-edge/snapshots` hostPath, `aegis-spoke` snapshot uploader template |
-| 검증 근거 | `merge/docs/ops/09_failover_failback_test_results.md` test_07~09 |
+| 검증 근거 | `docs/ops/09_failover_failback_test_results.md` test_07~09 |
 
-> Wiki ADR 파일명은 유지한다. `0001` 충돌/통합 이력은 `merge/docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. `0001` 충돌/통합 이력은 `docs/merge/adr-conflicts.md`를 따른다.
 
 ---
 

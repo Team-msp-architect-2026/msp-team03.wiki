@@ -25,7 +25,7 @@ Factory B/C
   -> S3 raw / Lambda data-processor
 ```
 
-따라서 `Edge Agent`라는 이름을 Pod, Deployment, image 이름으로 해석하면 안 된다. `merge/apps/edge-agent/edge_agent.py`에는 간단한 HTTP health 응답 구현이 남아 있지만, 현재 IoT data-plane의 source of truth 컴포넌트는 아니다.
+따라서 `Edge Agent`라는 이름을 Pod, Deployment, image 이름으로 해석하면 안 된다. `apps/edge-agent/edge_agent.py`에는 간단한 HTTP health 응답 구현이 남아 있지만, 현재 IoT data-plane의 source of truth 컴포넌트는 아니다.
 
 ---
 

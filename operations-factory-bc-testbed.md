@@ -1,4 +1,4 @@
-# 🚀 운영 — factory-b/c 테스트베드
+# 운영 — factory-b/c 테스트베드
 
 > factory-b/c VM의 local dummy generator가 hostPath outbox에 JSON을 쓰고, K3s `edge-iot-publisher`가 AWS IoT Core로 전송하는 운영 절차다.
 

@@ -2,14 +2,10 @@
 
 상태: 통합 프로젝트 기준 개편 계획
 기준일: 2026-06-09
-작업 기준: `WIKI_RENEWAL_PLAN.md`
-Wiki 경로: `msp-team03.wiki/`
-구현 기준: `merge/`
 
 ## 1. 목적
 
-이 문서는 GitHub Wiki를 `Aegis-pi/`와 `dashboard_vpc/` 원본이 합쳐진 `merge/`
-프로젝트 기준으로 유지하기 위한 실행 계획이다. `PLAN.md`는 Wiki 작성·검증 규칙과
+이 문서는 이 저장소의 코드베이스를 기준으로 Wiki를 유지하기 위한 실행 계획이다. `PLAN.md`는 Wiki 작성·검증 규칙과
 페이지 구조를 관리하고, [roadmap.md](roadmap.md)는 제품·기술 진행 계획을 관리한다.
 
 ## 2. Source of Truth
@@ -18,25 +14,22 @@ Wiki 경로: `msp-team03.wiki/`
 
 | 우선순위 | 기준 | 용도 |
 | --- | --- | --- |
-| 1 | `merge/` 실행 코드와 Terraform | 실제 구현 여부 판단 |
-| 2 | `merge/docs/ops/` | 운영·배포·검증 기록 |
-| 3 | `merge/docs/specs/` | 데이터/API 계약 |
-| 4 | `merge/docs/changes/` | ADR와 결정 이력 |
-| 5 | `merge/docs/planning/` | 설계 배경과 확장 계획 |
-| 6 | `Aegis-pi/`, `dashboard_vpc/` | 원본 이력과 누락 배경 |
+| 1 | 이 저장소 코드와 Terraform | 실제 구현 여부 판단 |
+| 2 | `docs/ops/` | 운영·배포·검증 기록 |
+| 3 | `docs/specs/` | 데이터/API 계약 |
+| 4 | `docs/changes/` | ADR와 결정 이력 |
+| 5 | `docs/planning/` | 설계 배경과 확장 계획 |
 | 7 | 기존 Wiki | 수정 대상 |
 
-`merge/docs`에 `[Aegis-pi 기준]`, `[dashboard_vpc 기준]`이 함께 남은 문서는 원본 보존
-통합 초안이다. Wiki 본문에는 해당 표기를 그대로 옮기지 않고, 통합된 현재 상태로
-재작성한다.
+`docs/`에 원본 저장소 기준 섹션이 함께 남은 문서는 통합 초안이다. Wiki 본문에는 그 표기를 그대로 옮기지 않고, 통합된 현재 상태로 재작성한다.
 
 ## 3. 상태 표현 원칙
 
 | 상태 | 의미 |
 | --- | --- |
-| 구현 완료 | 코드와 설정이 `merge/`에 있으며 단위 테스트 또는 정적 검증이 수행됨 |
+| 구현 완료 | 이 저장소에 코드와 설정이 있으며 단위 테스트 또는 정적 검증이 수행됨 |
 | 배포 검증 완료 | 실제 AWS/K3s 배포나 수동 실행으로 동작을 확인함 |
-| 통합 완료 | 두 원본 저장소 기능이 `merge/`에 병합됨 |
+| 통합 완료 | 두 원본 저장소 기능이 이 저장소에 통합됨 |
 | 통합본 검증 대기 | 의존성 설치, 로컬 검증, 실환경 smoke test가 남음 |
 | 계획 | 코드가 없거나 후속 설계로만 존재함 |
 | retired | 과거 검증했지만 현재 기본 구성에서 제거됨 |
@@ -114,7 +107,7 @@ msp-team03.wiki/
 
 ## 7. 갱신 규칙
 
-1. 대상 페이지를 수정하기 전에 관련 `merge/` 코드, Terraform, 운영 문서를 확인한다.
+1. 대상 페이지를 수정하기 전에 관련 코드, Terraform, 운영 문서를 확인한다.
 2. 문서 상단 또는 본문 초반에 기준일과 현재 상태를 명확히 둔다.
 3. 구현 완료, 배포 검증 완료, 통합본 검증 대기, 계획을 섞어 쓰지 않는다.
 4. Dashboard, Data Pipeline, Reporting, Alerting, Snapshot은 독립 생명주기를 가진다.

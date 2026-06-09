@@ -1,10 +1,10 @@
-# ⚙️ 컴포넌트 — Pipeline Status Aggregator
+# 컴포넌트 — Pipeline Status Aggregator
 
 > 현재 Pipeline Status Aggregator는 독립 서비스가 아니라 Lambda Data Processor 내부의 `processor/pipeline_status.py` 모듈이다.
 
 ---
 
-## 🎯 역할
+## 역할
 
 Pipeline Status Aggregator는 “데이터 값이 위험한 상태”와 “데이터가 끊겨 판단이 어려운 상태”를 구분한다.
 
@@ -21,10 +21,10 @@ current time
 
 ---
 
-## 📦 구현 위치
+## 구현 위치
 
 ```text
-merge/apps/data-processor/processor/pipeline_status.py
+apps/data-processor/processor/pipeline_status.py
 ```
 
 판정 결과 구조:
@@ -38,7 +38,7 @@ merge/apps/data-processor/processor/pipeline_status.py
 
 ---
 
-## 🚦 Freshness 기준
+## Freshness 기준
 
 | 상태 | 조건 |
 |---|---|
@@ -51,7 +51,7 @@ Risk 계산에서는 이 상태를 `data_freshness` 지표로 사용한다. 또�
 
 ---
 
-## 🔄 호출 위치
+## 호출 위치
 
 | 상황 | 기준 timestamp | 결과 사용 |
 |---|---|---|
@@ -61,7 +61,7 @@ Risk 계산에서는 이 상태를 `data_freshness` 지표로 사용한다. 또�
 
 ---
 
-## 🧭 왜 Refresh가 필요한가
+## 왜 Refresh가 필요한가
 
 메시지 수신 시점에만 계산하면, 공장이 완전히 조용해진 뒤에는 Lambda를 호출할 이벤트가 없다. 그러면 Dashboard는 마지막 정상 메시지에서 계산된 `risk.score=100`을 계속 보여줄 수 있다.
 
@@ -75,7 +75,7 @@ Refresh는 원본 factory_state나 infra_state를 새로 생성하지 않는다.
 
 ---
 
-## 🚫 GraphAggregator5m과의 구분
+## GraphAggregator5m과의 구분
 
 Pipeline Status Aggregator는 현재 상태 freshness를 계산한다. GraphAggregator5m은 완료된 5분 bucket의 그래프 read model을 만든다.
 
@@ -89,13 +89,13 @@ Pipeline Status Aggregator는 현재 상태 freshness를 계산한다. GraphAggr
 
 ---
 
-## 🚫 독립 배포 여부
+## 독립 배포 여부
 
 `apps/pipeline-status-aggregator/` 같은 독립 서비스 설명은 레거시 설계다. 현재 배포 단위는 `data-processor` Lambda 하나이며, freshness refresh scheduler도 같은 Lambda를 action 기반으로 호출한다.
 
 ---
 
 > **관련 문서**
-> - [⚙️ Data Processor](component-data-processor)
-> - [📊 Safety Score 모델](concept-risk-score)
-> - [⚙️ Graph Aggregator](component-graph-aggregator)
+> - [Data Processor](component-data-processor)
+> - [Safety Score 모델](concept-risk-score)
+> - [Graph Aggregator](component-graph-aggregator)

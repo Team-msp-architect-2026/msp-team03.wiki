@@ -6,10 +6,10 @@
 | 결정일 | 2026-05-09 (통합 아키텍처 기준 문서화일) |
 | 현재 유효 여부 | 유효 |
 | Superseded 관계 | 없음. Greengrass는 재검토 가능한 미래 대안 |
-| 구현 근거 | `merge/charts/aegis-spoke/`, `merge/envs/factory-a|b|c/`, Hub ArgoCD/ApplicationSet |
-| 검증 근거 | `merge/docs/ops/09_failover_failback_test_results.md`, factory-b/c testbed 운영 문서 |
+| 구현 근거 | `charts/aegis-spoke/`, `envs/factory-a|b|c/`, Hub ArgoCD/ApplicationSet |
+| 검증 근거 | `docs/ops/09_failover_failback_test_results.md`, factory-b/c testbed 운영 문서 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix가 있는 통합 변경 기록의 충돌은 `merge/docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix가 있는 통합 변경 기록의 충돌은 `docs/merge/adr-conflicts.md`를 따른다.
 
 ---
 

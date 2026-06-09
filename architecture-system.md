@@ -41,7 +41,7 @@ Data / Dashboard VPC (10.20.0.0/16 기준)
 
 Control / Management VPC는 배포와 운영 제어를 담당하고, Data / Dashboard VPC는 사용자 API와 대시보드 read path를 담당한다. 두 VPC는 직접 연결하지 않는다. Dashboard는 K3s, EKS, ArgoCD, Tailscale 관리 API를 직접 읽지 않고 DynamoDB, S3 processed/reports, RDS, Redis 같은 데이터 저장소와 캐시만 사용한다.
 
-대표 이미지의 Data / Dashboard VPC CIDR 표기는 논리 예시다. 현재 Terraform 기준은 `merge/infra/data-dashboard/variables.tf`의 `10.20.0.0/16`이며, Hub VPC `10.0.0.0/16`과 겹치지 않는다는 점이 운영 기준이다.
+대표 이미지의 Data / Dashboard VPC CIDR 표기는 논리 예시다. 현재 Terraform 기준은 `infra/data-dashboard/variables.tf`의 `10.20.0.0/16`이며, Hub VPC `10.0.0.0/16`과 겹치지 않는다는 점이 운영 기준이다.
 
 ---
 

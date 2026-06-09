@@ -63,7 +63,7 @@ Lambda notifier는 DynamoDB Streams event source mapping으로 연결된다. eve
 
 ## Lambda Notifier
 
-`merge/apps/lambda-notifier/lambda_function.py`는 stream record의 `NewImage`를 DynamoDB type deserializer로 JSON 변환한 뒤 Redis channel에 publish한다.
+`apps/lambda-notifier/lambda_function.py`는 stream record의 `NewImage`를 DynamoDB type deserializer로 JSON 변환한 뒤 Redis channel에 publish한다.
 
 ```text
 channel = factory:update:{factory_id}

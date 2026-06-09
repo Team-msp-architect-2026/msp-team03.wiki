@@ -1,10 +1,10 @@
-# ⚙️ 컴포넌트 — Risk Score Engine
+# 컴포넌트 — Risk Score Engine
 
 > 현재 Risk Score Engine은 독립 서비스가 아니라 Lambda Data Processor 내부의 `processor/risk.py` 모듈이다.
 
 ---
 
-## 🎯 역할
+## 역할
 
 Risk Score Engine은 정규화된 `factory_state`, 최신 `infra_state`, `pipeline_status`를 합쳐 공장별 Safety Score를 계산한다.
 
@@ -22,10 +22,10 @@ pipeline_status
 
 ---
 
-## 📦 구현 위치
+## 구현 위치
 
 ```text
-merge/apps/data-processor/processor/risk.py
+apps/data-processor/processor/risk.py
 ```
 
 Lambda 내부 호출 위치:
@@ -38,7 +38,7 @@ Lambda 내부 호출 위치:
 
 ---
 
-## 🟢 판정 기준
+## 판정 기준
 
 | 상태 | Score 범위 |
 |---|---:|
@@ -50,7 +50,7 @@ Lambda 내부 호출 위치:
 
 ---
 
-## ⚖️ 계산 방식
+## 계산 방식
 
 1. 각 입력 지표를 0.0~1.0 위험 비율로 변환한다.
 2. 지표별 weight와 곱해 weighted contribution을 만든다.
@@ -71,7 +71,7 @@ Lambda 내부 호출 위치:
 
 ---
 
-## 📊 현재 활성 입력
+## 현재 활성 입력
 
 | 필드 | weight | threshold 또는 계산 기준 |
 |---|---:|---|
@@ -88,7 +88,7 @@ Lambda 내부 호출 위치:
 
 ---
 
-## 🚧 Gate와 Cap
+## Gate와 Cap
 
 위험 조건은 최종 점수를 강제로 낮출 수 있다.
 
@@ -103,7 +103,7 @@ Lambda 내부 호출 위치:
 
 ---
 
-## 🔧 Runtime Config 제한
+## Runtime Config 제한
 
 `configs/runtime/runtime-config.yaml`은 현재 Lambda Risk 계산에 연결되어 있지 않다. weight, threshold, factory별 override는 `processor/risk.py` 상수로 고정되어 있다.
 
@@ -111,13 +111,13 @@ Lambda 내부 호출 위치:
 
 ---
 
-## 🚫 독립 배포 여부
+## 독립 배포 여부
 
 Risk Score Engine은 별도 ECS/K8s/Lambda로 배포되지 않는다. 현재 배포 단위는 `data-processor` Lambda이며, 독립 `apps/risk-score-engine/` 설명은 레거시 placeholder로 취급한다.
 
 ---
 
 > **관련 문서**
-> - [📊 Safety Score 모델](concept-risk-score)
-> - [⚙️ Data Processor](component-data-processor)
-> - [⚙️ Pipeline Status Aggregator](component-pipeline-status-aggregator)
+> - [Safety Score 모델](concept-risk-score)
+> - [Data Processor](component-data-processor)
+> - [Pipeline Status Aggregator](component-pipeline-status-aggregator)
