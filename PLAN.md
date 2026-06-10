@@ -47,6 +47,12 @@ msp-team03.wiki/
 ├── Home.md
 ├── _Sidebar.md
 ├── PLAN.md
+├── req-background.md
+├── req-system-constraints.md
+├── req-monitoring-expansion.md
+├── srs-functional.md
+├── srs-nonfunctional.md
+├── srs-acceptance.md
 ├── project-overview.md
 ├── project-current-status.md
 ├── roadmap.md
@@ -63,9 +69,22 @@ msp-team03.wiki/
 └── troubleshooting-*.md
 ```
 
-## 5. 신규 페이지 18개
+## 5. 신규 페이지 목록
 
-상태: 2026-06-09 최종 검수 기준 모두 생성됨. Sidebar에도 모두 포함한다.
+상태: 2026-06-10 최종 검수 기준 모두 생성됨. Sidebar에도 모두 포함한다.
+
+### 요구사항 문서 (2026-06-10 추가, 6개)
+
+| 파일 | 위치 | 목적 |
+| --- | --- | --- |
+| `req-background.md` | 요구조건 식별서 | 사업 배경, 문제 인식, 사업 목표·범위 |
+| `req-system-constraints.md` | 요구조건 식별서 | Infra·Server·Network·Container·보안·Metric 요구조건 |
+| `req-monitoring-expansion.md` | 요구조건 식별서 | 모니터링·컨테이너 가이드·기술내재화·서비스확장 |
+| `srs-functional.md` | 요구사항 정의서 | FR-INF·FR-DATA·FR-DASH·FR-OBS 기능 요구사항 |
+| `srs-nonfunctional.md` | 요구사항 정의서 | NFR-SEC·NFR-AVL·NFR-CON 비기능 요구사항 |
+| `srs-acceptance.md` | 요구사항 정의서 | 인수 기준(AC-1~5)과 산출물 목록 |
+
+### 구현 문서 (2026-06-09 완료, 18개)
 
 | 파일 | 위치 | 목적 |
 | --- | --- | --- |

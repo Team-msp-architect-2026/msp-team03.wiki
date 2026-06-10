@@ -54,4 +54,7 @@
 
 * [기능 요구사항](srs-functional)
 * [인수 기준 및 산출물](srs-acceptance)
-* [ADR 목록](_Sidebar)
+* [인증과 RBAC](security-auth-rbac)
+* [데이터 생명주기](architecture-data-lifecycle)
+* [Failover & 복구](scenario-failover-recovery)
+* ADR: [IoT Core 채택](adr-iot-core) · [Dashboard VPC 독립 설계](adr-dashboard-vpc) · [DynamoDB foundation 이관](adr-dynamodb-to-foundation)
