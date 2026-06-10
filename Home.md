@@ -66,6 +66,8 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 
 | 영역 | 문서 |
 | --- | --- |
+| 사업 배경 | [사업 배경과 목표](req-background), [시스템 요구조건](req-system-constraints), [모니터링·서비스 확장](req-monitoring-expansion) |
+| 요구사항 분석 | [기능 요구사항](srs-functional), [비기능 요구사항](srs-nonfunctional), [인수 기준 및 산출물](srs-acceptance) |
 | 현재 상태 | [현재 구현 상태](project-current-status) |
 | 프로젝트 개요 | [프로젝트 개요](project-overview), [로드맵](roadmap) |
 | 아키텍처 | [시스템 아키텍처](architecture-system), [제어 플레인 & 데이터 플레인](architecture-control-data-plane), [Dashboard VPC](architecture-dashboard-vpc) |
