@@ -51,6 +51,7 @@
 ## 컴포넌트
 
 * [Edge Agent 개념](component-edge-agent)
+* [Edge AI 탐지](component-edge-ai-detection)
 * [Factory-A Log Adapter](component-factory-a-log-adapter)
 * [Dummy Sensor](component-dummy-sensor)
 * [Edge IoT Publisher](component-edge-iot-publisher)
@@ -111,6 +112,8 @@
 * [DynamoDB Key Model](adr-dynamodb-key-model)
 * [Cognito 인증](adr-cognito-auth)
 * [Dashboard RBAC](adr-dashboard-rbac)
+* [Edge AI: YOLOv8n](adr-yolov8n-edge-ai)
+* [IoT Fleet: Persistent MQTT](adr-persistent-mqtt)
 
 ## 참조 및 문제 해결
 

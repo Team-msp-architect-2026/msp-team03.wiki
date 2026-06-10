@@ -31,6 +31,8 @@
 | [DynamoDB Key Model](adr-dynamodb-key-model) | 0026 (단일 테이블 키 모델) | accepted |
 | [Cognito 인증](adr-cognito-auth) | 0008 (관리자 전용 인증) | accepted |
 | [Dashboard RBAC](adr-dashboard-rbac) | 0031 (역할·공장 접근 제어) | accepted |
+| [Edge AI: YOLOv8n](adr-yolov8n-edge-ai) | 0024 (Edge, OpenCV ML→YOLOv8n) | accepted |
+| [IoT Fleet: Persistent MQTT](adr-persistent-mqtt) | 0032 (상시 MQTT 연결성) | accepted |
 
 ## 전체 결정 목록
 
@@ -50,8 +52,8 @@
 | 0021 (충돌) | DynamoDB를 data-pipeline → foundation 이관 | accepted | [page](adr-dynamodb-to-foundation) |
 | 0022 (충돌) | DataProcessor freshness refresh (1분 stale 갱신) | accepted | — |
 | 0023 (충돌) | Cloud alert noise 감소 + Hub 데이터 연속성 | accepted | — |
-| 0024 (충돌) | Edge AI: OpenCV ML → YOLOv8n | accepted | — |
-| 0032 | IoT Fleet 연결성: persistent MQTT | accepted | — |
+| 0024 (충돌) | Edge AI: OpenCV ML → YOLOv8n | accepted | [page](adr-yolov8n-edge-ai) |
+| 0032 | IoT Fleet 연결성: persistent MQTT | accepted | [page](adr-persistent-mqtt) |
 
 ### Data / Dashboard (워크스트림 B)
 
