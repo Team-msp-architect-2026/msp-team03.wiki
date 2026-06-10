@@ -5,6 +5,8 @@
 
 시스템의 품질 속성(보안성·가용성·제약사항 등)에 대한 요구사항이다.
 
+> 문서버전과 수정 이력은 [기능 요구사항](srs-functional)의 수정 이력을 공유한다 (현재 v1.7).
+
 ## 2.1 보안
 
 | ID | 요구사항 명 | Risk Twin 기반 실현 내용 | 구현/검증 도구 |
@@ -25,11 +27,16 @@
 
 ## 2.2 가용성
 
+가용성·복구 정량 목표는 데모·MVP 기준이다. 월간 가용성은 99% 이상(NFR-AVL-01), 데이터 복구
+시점 목표는 RPO ≤ 5분(NFR-AVL-03)이다. 복구 시간(RTO)은 운영 Spoke의 다중 노드 failover와
+클라우드 진입점의 IaC 재배포를 기준으로 하며(NFR-AVL-02), 정식 RTO/RPO 기반 DR 정의는 후속
+범위다([로드맵](roadmap)).
+
 | ID | 요구사항 명 | Risk Twin 기반 실현 내용 | 구현/검증 도구 |
 | --- | --- | --- | --- |
 | NFR-AVL-01 | 사용자 진입점 가용성 | CloudFront, ALB, ECS Service 상태를 모니터링한다. 데모·MVP 기준 월간 가용성 99% 이상을 목표로 한다. | CloudFront, ALB, ECS Service |
-| NFR-AVL-02 | Spoke Failover | 운영형 Spoke를 다중 노드 K3s로 구성해 단일 노드 장애 시 대체 노드에서 서비스가 계속 실행되고 회복 후 Failback | K3s, ArgoCD |
-| NFR-AVL-03 | 데이터 백업/복구 | S3 raw·processed·reports는 Versioning + Lifecycle (raw 1년·processed 1년·reports 1년), RDS는 자동 백업 및 시점 복구(PITR) 기능을 적용하여 최대 5분 이내 시점으로 데이터를 복구할 수 있도록 구성 | S3 Versioning, RDS Backup |
+| NFR-AVL-02 | Spoke Failover / RTO | 운영형 Spoke를 다중 노드 K3s로 구성해 단일 노드 장애 시 대체 노드에서 서비스가 계속 실행되고 회복 후 Failback. 클라우드 진입점은 IaC 재배포로 복구하며, 정량 RTO는 후속 DR 정의 대상 | K3s, ArgoCD |
+| NFR-AVL-03 | 데이터 백업/복구 (RPO) | S3 raw·processed·reports는 Versioning + Lifecycle (raw 1년·processed 1년·reports 1년), RDS는 자동 백업 및 시점 복구(PITR) 기능을 적용하여 최대 5분 이내 시점으로 데이터를 복구(RPO ≤ 5분)할 수 있도록 구성 | S3 Versioning, RDS Backup |
 
 구현 상세: [Failover & 복구](scenario-failover-recovery) · [데이터 생명주기](architecture-data-lifecycle)
 

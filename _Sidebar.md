@@ -24,6 +24,7 @@
 
 ## 핵심 개념
 
+* [용어집](concept-glossary)
 * [위험 관제 구조](concept-risk-monitoring)
 * [Safety Score 모델](concept-risk-score)
 * [Spoke 타입 비교](concept-spoke-types)
@@ -94,6 +95,7 @@
 
 ## ADR
 
+* [ADR 인덱스](adr-index)
 * [K3s vs Greengrass](adr-k3s-vs-greengrass)
 * [Foundation / Hub 분리](adr-foundation-hub-split)
 * [IoT Core 채택](adr-iot-core)
@@ -101,9 +103,19 @@
 * [AI Snapshot: PVC에서 hostPath로 변경](adr-snapshot-to-hostpath)
 * [Failback: K8s CronJob에서 OS Cron으로 변경](adr-failback-os-cron)
 * [DynamoDB: data-pipeline에서 foundation으로 이관](adr-dynamodb-to-foundation)
+* [ECS Fargate Backend](adr-ecs-fargate-backend)
+* [메타데이터 RDS PostgreSQL](adr-rds-postgresql)
+* [WebSocket + DynamoDB Streams](adr-websocket-streams)
+* [Bedrock 일간 보고서](adr-bedrock-report)
+* [Multi-resolution History](adr-multi-resolution-history)
+* [DynamoDB Key Model](adr-dynamodb-key-model)
+* [Cognito 인증](adr-cognito-auth)
+* [Dashboard RBAC](adr-dashboard-rbac)
 
 ## 참조 및 문제 해결
 
 * [런타임 설정](reference-runtime-config)
 * [S3 구조](reference-s3-structure)
+* [API 명세](reference-api)
+* [비용 기준서](reference-cost-estimate)
 * [AWS Hub 문제 해결](troubleshooting-aws-hub)
