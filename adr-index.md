@@ -87,7 +87,7 @@
 | 0031 | Dashboard RBAC 사용자 관리 | accepted | [page](adr-dashboard-rbac) |
 | 0033 | 챗봇 QA: 규칙 fallback + Bedrock explain | accepted | — |
 | 0034 | 챗봇 LLM 라우팅 (Resolve tool-use) | accepted | — |
-| 0035 | AI 채팅 Bedrock 모델: Claude → Amazon Nova | accepted | [page](adr-chatbot-nova-model) |
+| 0035 | AI 채팅 Bedrock 모델: Nova 전환 + 데모 품질 조합(Nova/Sonnet) | accepted | [page](adr-chatbot-nova-model) |
 
 ## 후속 정리 대상
 

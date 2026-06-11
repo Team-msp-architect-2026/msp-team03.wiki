@@ -132,17 +132,27 @@ Dashboard Web (/chat)
 
 ## Bedrock 모델
 
-채팅의 3개 LLM 단계(Resolve / fast explain / precise explain)는 각각 독립적으로 모델을 설정한다. 2026-06-11 라이브 평가를 거쳐 기본값을 Claude 2-tier에서 **Amazon Nova 조합**으로 전환했다.
+채팅의 3개 LLM 단계(Resolve / fast explain / precise explain)는 각각 독립적으로 모델을 설정한다. 2026-06-11 라이브 평가를 거쳐, Resolve를 Amazon Nova Micro로 고정하고 Fast/Precise는 운영 목적에 따라 조합을 고르도록 정리했다.
 
-| 단계 | 현재 기본값 |
+**데모 기준(품질 최우선)** — 발표 중 잘못된 단정·원인 누락·증빙 해석 오류를 줄이는 것이 비용 절감보다 중요하므로 다음을 기본값으로 한다.
+
+| 단계 | 데모 기준 |
 | --- | --- |
 | Resolve | Amazon Nova Micro |
 | Explain fast | Amazon Nova Pro |
-| Explain precise | Amazon Nova Pro |
+| Explain precise | Claude Sonnet 4.6 |
 
-- Nova Micro는 intent/시간 해석에서 충분히 정확하고 지연이 낮아 Resolve에 채택했다.
-- Explain은 더 저렴한 Nova Lite/Micro가 **근거 없는 센서 정상범위 판단을 생성**하는 샘플이 있어, 근거 보존이 안정적인 Nova Pro를 채택했다.
-- 월 720회 질의 기준 비용은 기존 Claude 조합 대비 약 65% 절감(~$4.3 → ~$1.5/월)된다.
+운영 목적별 선택 정책(Resolve는 항상 Nova Micro):
+
+| 정책 | Fast / Precise | 월 720회 추정 | 기존 Claude 대비 |
+| --- | --- | ---: | ---: |
+| 비용 최적화 | Nova Lite / Nova Pro | ~$0.42/월 | ~90% 절감 |
+| 균형형 운영 | Nova Pro / Nova Pro | ~$1.5/월 | ~65% 절감 |
+| 품질 최우선(데모) | Nova Pro / Claude Sonnet | ~$2.5/월 | ~42% 절감 |
+
+- Nova Micro는 intent/시간 해석에서 충분히 정확하고 지연이 낮아 Resolve에 고정했다.
+- Fast는 더 저렴한 Nova Lite/Micro가 **근거 없는 센서 정상범위 판단을 생성**하는 샘플이 있어, 데모에서는 안정적인 Nova Pro를 쓴다.
+- Precise(원인 분석·보고서 요약·증빙 해석)는 신뢰도가 최우선이라 데모에서 기준선 고품질 모델인 Claude Sonnet 4.6을 유지한다. 트래픽·비용 요구가 커지면 `Fast=Nova Lite, Precise=Nova Pro`로 낮출 수 있다.
 - 모델 평가 방법·preset별 결과·Quick start 4문항 검증은 [AI 채팅 Nova 모델 평가](adr-chatbot-nova-model) ADR을 따른다.
 
 `/chat/query` 응답은 tier label만 노출하고 raw model id는 노출하지 않는다.
