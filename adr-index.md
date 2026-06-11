@@ -1,6 +1,6 @@
 # ADR 인덱스 (결정 이력)
 
-기준일: 2026-06-09<br>
+기준일: 2026-06-11<br>
 근거: `docs/changes/`, `docs/merge/adr-conflicts.md`
 
 이 문서는 Aegis-Pi의 모든 아키텍처 결정 기록(ADR/change)을 한 곳에 모은 인덱스다. 초기 계획과
@@ -33,6 +33,7 @@
 | [Dashboard RBAC](adr-dashboard-rbac) | 0031 (역할·공장 접근 제어) | accepted |
 | [Edge AI: YOLOv8n](adr-yolov8n-edge-ai) | 0024 (Edge, OpenCV ML→YOLOv8n) | accepted |
 | [IoT Fleet: Persistent MQTT](adr-persistent-mqtt) | 0032 (상시 MQTT 연결성) | accepted |
+| [AI 채팅 Nova 모델 평가](adr-chatbot-nova-model) | 0035 (챗봇 Bedrock 모델) | accepted |
 
 ## 전체 결정 목록
 
@@ -84,6 +85,9 @@
 | 0029 | Dashboard reports S3 read path | accepted | — |
 | 0030 | ECS backend right-sizing + autoscaling | accepted | — |
 | 0031 | Dashboard RBAC 사용자 관리 | accepted | [page](adr-dashboard-rbac) |
+| 0033 | 챗봇 QA: 규칙 fallback + Bedrock explain | accepted | — |
+| 0034 | 챗봇 LLM 라우팅 (Resolve tool-use) | accepted | — |
+| 0035 | AI 채팅 Bedrock 모델: Claude → Amazon Nova | accepted | [page](adr-chatbot-nova-model) |
 
 ## 후속 정리 대상
 

@@ -116,6 +116,7 @@
 * [Dashboard RBAC](adr-dashboard-rbac)
 * [Edge AI: YOLOv8n](adr-yolov8n-edge-ai)
 * [IoT Fleet: Persistent MQTT](adr-persistent-mqtt)
+* [AI 채팅 Nova 모델 평가](adr-chatbot-nova-model)
 
 ## 참조 및 문제 해결
 

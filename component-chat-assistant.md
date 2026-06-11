@@ -130,10 +130,30 @@ Dashboard Web (/chat)
 
 ---
 
+## Bedrock 모델
+
+채팅의 3개 LLM 단계(Resolve / fast explain / precise explain)는 각각 독립적으로 모델을 설정한다. 2026-06-11 라이브 평가를 거쳐 기본값을 Claude 2-tier에서 **Amazon Nova 조합**으로 전환했다.
+
+| 단계 | 현재 기본값 |
+| --- | --- |
+| Resolve | Amazon Nova Micro |
+| Explain fast | Amazon Nova Pro |
+| Explain precise | Amazon Nova Pro |
+
+- Nova Micro는 intent/시간 해석에서 충분히 정확하고 지연이 낮아 Resolve에 채택했다.
+- Explain은 더 저렴한 Nova Lite/Micro가 **근거 없는 센서 정상범위 판단을 생성**하는 샘플이 있어, 근거 보존이 안정적인 Nova Pro를 채택했다.
+- 월 720회 질의 기준 비용은 기존 Claude 조합 대비 약 65% 절감(~$4.3 → ~$1.5/월)된다.
+- 모델 평가 방법·preset별 결과·Quick start 4문항 검증은 [AI 채팅 Nova 모델 평가](adr-chatbot-nova-model) ADR을 따른다.
+
+`/chat/query` 응답은 tier label만 노출하고 raw model id는 노출하지 않는다.
+
+---
+
 > 관련 문서
 > - [Dashboard Backend](component-dashboard-backend)
 > - [Dashboard Web](component-dashboard-web)
 > - [Image Snapshot Pipeline](component-image-snapshot-pipeline)
 > - [데이터 조회 모델](architecture-data-read-models)
+> - [AI 채팅 Nova 모델 평가](adr-chatbot-nova-model)
 > - [인증과 RBAC](security-auth-rbac)
 > - [API 명세](reference-api)
