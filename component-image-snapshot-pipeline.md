@@ -196,6 +196,66 @@ DynamoDB에는 binary나 presigned URL을 저장하지 않는다.
 
 ---
 
+## 대시보드 조회와 표시
+
+위 단계까지는 원본 binary가 S3 `image_snapshot/` prefix에, 참조 metadata가 `processed/`와 DynamoDB `LATEST`에 남는다. 본사 관제자는 이 객체를 직접 보지 않고 **Dashboard를 통해 조회**한다. 표시 경로는 다음과 같다.
+
+```text
+Dashboard Web (/image-snapshots, /chat)
+  -> Dashboard Backend (FastAPI)
+      -> RBAC: System 권한 확인
+      -> S3 list_objects_v2 (image_snapshot/ prefix)
+      -> S3 presigned GET URL 생성 (object별)
+  -> 브라우저 <img>가 presigned URL로 원본을 직접 GET
+```
+
+이미지 binary는 Backend를 통과하지 않는다. Backend는 S3 객체 목록과 **짧은 만료의 presigned GET URL만** 생성하고, 실제 download는 브라우저가 presigned URL로 S3에서 직접 받는다. S3 객체는 여전히 non-public이며, public-read ACL을 쓰지 않는다.
+
+### Backend 조회 경로
+
+`routers/image_snapshots.py`의 두 endpoint가 `services/s3.py`를 호출한다.
+
+| Endpoint | 동작 | S3 호출 |
+|---|---|---|
+| `GET /image-snapshots/range?factory_id=` | picker용 가용 범위(가장 이른/늦은 partition, 객체 수) | `image_snapshot/factory_id=.../` prefix 전체 list |
+| `GET /image-snapshots?factory_id=&start=&end=&limit=` | 시간 범위 내 스냅샷 목록 + presigned GET URL | 시간별 `hh=` prefix list |
+
+- 두 endpoint 모두 `require_system_access(principal)`로 **System 권한을 강제**한다. 공장 단위 권한이 아니라 시스템 조회 권한이 경계다.
+- `start`/`end`는 ISO 8601 local time이며 `start < end`, 미래 종료 보정 등은 Frontend가 선검증하고 Backend가 재검증(`400 Invalid time range`)한다.
+- 조회는 시간 범위가 겹치는 `yyyy=/mm=/dd=/hh=` partition prefix만 list하여 비용을 제한한다. 객체가 `limit`(기본 120, 최대 300)에 도달하면 조기 종료한다.
+- S3 지연/실패는 `504`로 변환한다(`S3UnavailableError`).
+
+각 객체에 대해 Backend가 만드는 응답 항목:
+
+```json
+{
+  "factory_id": "factory-a",
+  "s3_key": "image_snapshot/factory_id=factory-a/yyyy=2026/mm=06/dd=08/hh=11/260608114226_event_FIRE.jpg",
+  "filename": "260608114226_event_FIRE.jpg",
+  "url": "<presigned GET URL, 기본 900초 만료>",
+  "last_modified": "2026-06-08T11:42:30+00:00",
+  "size_bytes": 60345,
+  "detection_type": "FIRE"
+}
+```
+
+`detection_type`은 파일명 `_event_<TYPE>` 패턴에서 파생한다(예: `FIRE`). DynamoDB나 metadata를 다시 읽지 않고 S3 key만으로 분류 라벨을 만든다.
+
+### Image Snapshots 화면 (`/image-snapshots`)
+
+`apps/dashboard-web`의 `ImageSnapshotsPage`가 갤러리를 그린다.
+
+- **System 권한 전용**: `/auth/me.can_view_system`이 false이면 화면 진입 시 "시스템 조회 권한이 필요합니다" empty-state를 표시하고 조회를 시도하지 않는다(Backend `403`이 최종 경계).
+- 공장 selector + 시작/종료 시각 picker로 범위를 고른다. 진입 시 `GET /image-snapshots/range`로 S3 가용 시작 시각을 받아 picker 하한을 맞추고, 미래·역전 범위를 막는다.
+- 범위가 바뀌면 `GET /image-snapshots`를 다시 호출해 카드 그리드를 갱신한다. 각 카드는 presigned URL을 `<img loading="lazy">`로 표시하고, 클릭 시 새 탭에서 원본을 연다. 카드 메타에는 탐지 종류(`detection_type`), 수정 시각, 크기를 보여준다.
+- 상태 처리: 로딩 spinner, S3 지연/오류 재시도, `403` 권한 거부, 빈 범위(해당 시간대 스냅샷 없음) empty-state를 구분한다.
+
+### 챗봇 증빙 이미지 연계
+
+AI 채팅에서 "사진/이미지/스냅샷/증빙" 류 키워드가 있으면, Backend가 같은 `s3.list_image_snapshots`를 질문 시각 범위(또는 탐지 spike 시각 ±10분)에 대해 호출해 답변에 **증빙 이미지(`image_ref`)**를 함께 싣는다. 이 경로도 `require_system_access`를 거치므로, 채팅이 RBAC 우회 통로가 되지 않는다. 자세한 동작은 [AI 채팅 어시스턴트](component-chat-assistant)를 따른다.
+
+---
+
 ## 배치와 MVP 제약
 
 Factory A 현재 배치는 다음과 같다.
@@ -225,6 +285,9 @@ Worker2 장애 시 AI workload 자체가 worker1에서 재기동될 수 있어�
 
 > 관련 문서
 > - [Image Snapshot 운영](operations-image-snapshot)
+> - [Dashboard Web](component-dashboard-web)
+> - [AI 채팅 어시스턴트](component-chat-assistant)
 > - [로컬 스토리지](architecture-local-storage)
 > - [클라우드 스토리지](architecture-cloud-storage)
+> - [API 명세](reference-api)
 > - [AI Snapshot: PVC에서 hostPath로 변경](adr-snapshot-to-hostpath)

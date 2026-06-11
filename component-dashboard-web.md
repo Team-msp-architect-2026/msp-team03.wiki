@@ -26,6 +26,8 @@
 | `/` | Fleet 전체 개요 | 필요 |
 | `/factory/:factoryId` | 공장 상세 | 필요, 공장 권한은 Backend가 강제 |
 | `/cloud-infra` | Cloud Infra 상태 | 필요, System 권한은 Backend가 강제 |
+| `/image-snapshots` | AI 이벤트 이미지 스냅샷 갤러리 | 필요, System 권한은 Backend가 강제 |
+| `/chat` | AI 채팅 어시스턴트 | 필요, 공장/System 범위는 Backend가 강제 |
 | `/reports` | 일간 보고서 | 필요 |
 | `/admin/users` | 사용자 관리 | 필요, 사용자 관리 권한은 Backend가 강제 |
 | 그 외 | `/`로 이동 | 결과적으로 인증 필요 |
@@ -87,6 +89,9 @@ GET    /factories/{factory_id}
 GET    /factories/{factory_id}/history
 GET    /cloud-infra
 GET    /cloud-infra/history
+GET    /image-snapshots/range
+GET    /image-snapshots
+POST   /chat/query
 GET    /reports
 GET    /reports/{date}/{factory_id}
 GET    /admin/users
@@ -122,6 +127,26 @@ System 권한 사용자는 공장 selector와 별도로 `cloud-infra` 보고서�
 있다. 이 선택지는 Sidebar의 Cloud Infra 표시와 같은 `/auth/me.can_view_system`
 값을 사용한다.
 
+## 이미지 스냅샷 (`/image-snapshots`)
+
+AI 이벤트 스냅샷을 사람이 검토하는 갤러리 화면이다. System 권한 사용자만 사용한다.
+
+- 진입 시 `GET /image-snapshots/range`로 S3 가용 시작 시각을 받아 picker 하한을 맞춘다. 공장 selector와 시작/종료 시각 picker로 범위를 고르면 `GET /image-snapshots`로 카드 그리드를 갱신한다.
+- 각 카드는 Backend가 만든 **presigned GET URL**을 `<img loading="lazy">`로 표시하고, 클릭 시 새 탭에서 원본을 연다. 메타로 탐지 종류·수정 시각·크기를 보여준다.
+- 권한 부족 시 안내 empty-state를 띄우고 조회하지 않으며, 최종 경계는 Backend `403`이다. 빈 범위·S3 지연·오류 상태를 각각 구분한다.
+
+자세한 데이터 경로는 [Image Snapshot Pipeline](component-image-snapshot-pipeline)의 대시보드 조회 절을 따른다.
+
+## AI 채팅 (`/chat`)
+
+자연어로 공장 상태·원인·보고서·증빙 이미지를 묻는 대화형 화면이다.
+
+- 추천 질문/자유 입력(최대 500자)과 공장 selector, 응답 모드(자동·빠른·정밀)를 `POST /chat/query`로 보낸다.
+- 응답 대기 동안 진행 단계를 표시하고, 답변은 Markdown으로 렌더링한다. 답변 아래 Evidence 패널에 **증빙 이미지 / 확인된 값 / 추정 / 데이터 한계**를 구분해 보여준다.
+- 데이터 조회와 RBAC 강제는 Backend가 수행한다. Frontend는 결과 envelope(`answer`/`evidence`/`image_ref`/`generator`/`router`)를 표시만 한다.
+
+상세 동작은 [AI 채팅 어시스턴트](component-chat-assistant)를 따른다.
+
 ## 화면 상태
 
 | 상태 | 처리 |
@@ -151,4 +176,7 @@ Sidebar는 Fleet, Factories, System, Workspace로 구분된다. 데스크톱에�
 > 관련 문서
 > - [Dashboard 사용자 흐름](dashboard-user-flow)
 > - [Dashboard 화면 설계](dashboard-screen-design)
+> - [Image Snapshot Pipeline](component-image-snapshot-pipeline)
+> - [AI 채팅 어시스턴트](component-chat-assistant)
 > - [인증과 RBAC](security-auth-rbac)
+> - [API 명세](reference-api)

@@ -46,6 +46,8 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | Fleet Overview | `/` | 전체 factory 최신 상태와 risk 요약 |
 | Factory Detail | `/factory/:factoryId` | 개별 factory 상세, 이력, 그래프 |
 | Cloud Infra | `/cloud-infra` | CloudInfra Fast/Slow collector read model 조회 |
+| Image Snapshots | `/image-snapshots` | AI 이벤트 이미지 스냅샷 갤러리(System 권한, presigned GET) |
+| AI Chat | `/chat` | 자연어 질의 어시스턴트(상태·원인·추이·보고서·증빙 이미지) |
 | Daily Reports | `/reports` | 일일 운영 리포트 조회와 DOCX 내보내기 |
 | User Management | `/admin/users` | Cognito/RDS 기반 사용자 관리 |
 

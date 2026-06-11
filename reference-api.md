@@ -47,6 +47,9 @@ Authorization: Bearer <Cognito Access Token>
 | GET | `/factories/{factory_id}/history?window=…[&limit=N][&since=<iso>]` | Cognito JWT | 시계열 조회 (아래 window 분기) | DDB Query |
 | GET | `/cloud-infra` | Cognito JWT | Cloud Infra 현재 상태(LATEST) + staleness | DDB GetItem (`pk=CLOUD#infra, sk=LATEST`) |
 | GET | `/cloud-infra/history?window=1h\|6h\|24h&track=fast\|slow` | Cognito JWT | Cloud Infra 추이 | DDB Query (`HISTORY#FAST#\|HISTORY#SLOW#`) |
+| GET | `/image-snapshots/range?factory_id=` | JWT (System) | 이미지 스냅샷 picker용 가용 범위 | S3 ListObjectsV2 (`image_snapshot/`) |
+| GET | `/image-snapshots?factory_id=&start=&end=[&limit=N]` | JWT (System) | 시간 범위 내 스냅샷 목록 + presigned GET URL | S3 ListObjectsV2 + presign |
+| POST | `/chat/query` | Cognito JWT | 자연어 질의(상태/원인/추이/스파이크/보고서) | DDB + S3 read model, 선택적 Bedrock |
 | GET | `/reports` | Cognito JWT | 일간 보고서 목록 | S3 ListObjectsV2 (`reports/daily/`) |
 | GET | `/reports/{report_date}/{factory_id}` | Cognito JWT | 공장별 보고서 본문 (`text/markdown`) | S3 GetObject |
 | GET | `/auth/me` | Cognito JWT | 현재 사용자 프로필·역할·접근 가능 공장 | RDS |
@@ -138,6 +141,42 @@ Reporting 파이프라인 책임).
 
 ---
 
+## Image Snapshot Endpoint
+
+AI 이벤트 이미지 스냅샷 조회 경로다. 원본 binary는 S3 `image_snapshot/` prefix에 있고, Backend는 **객체 목록과 presigned GET URL만** 생성한다. 실제 download는 브라우저가 presigned URL로 S3에서 직접 받는다(이미지가 Backend를 통과하지 않음).
+
+- 두 endpoint 모두 **System 권한**(`require_system_access`)을 강제한다. 권한 없으면 `403`.
+- `GET /image-snapshots/range?factory_id=`: picker용 가용 범위. `available_start`(가장 이른 partition), `available_latest_hour`, `object_count`.
+- `GET /image-snapshots?factory_id=&start=&end=[&limit=N]`: 시간 범위 내 목록. `start`/`end`는 ISO 8601 local time이며 `start < end`여야 한다(아니면 `400`). `limit` 기본 120, 최대 300.
+- 각 항목: `s3_key`, `filename`, `url`(presigned GET, 기본 900초 만료), `last_modified`, `size_bytes`, `detection_type`(파일명 `_event_<TYPE>`에서 파생).
+- 시간 범위가 겹치는 `yyyy=/mm=/dd=/hh=` partition prefix만 list해 비용을 제한한다. S3 지연/실패는 `504`.
+
+자세한 데이터 경로는 [Image Snapshot Pipeline](component-image-snapshot-pipeline)의 대시보드 조회 절을 따른다.
+
+---
+
+## Chat Endpoint
+
+`POST /chat/query` — 자연어 질의에 대해 Backend가 read model을 조회해 근거(Evidence)와 답변을 돌려준다. **RBAC를 데이터 조회 이전에 강제**해 채팅이 권한 우회 통로가 되지 않게 한다.
+
+요청 본문:
+
+```json
+{ "question": "<최대 500자>", "factory_id": "factory-a", "model_tier": "auto" }
+```
+
+- `factory_id`는 선택. 비우면 질문에서 공장을 식별하며, 식별 실패 시 데이터 조회 없이 재질문을 안내한다.
+- `model_tier`: `auto` | `fast` | `precise`.
+- intent에 따라 DynamoDB(`LATEST`/`HISTORY`/`GRAPH#5M`)와 S3(`processed`/`reports`)를 읽고, 과거 구간은 TTL 없는 S3 processed를 우선한다.
+- 이미지 키워드가 있으면 `image_ref`로 증빙 이미지(presigned GET URL)를 동봉하며, 이 경로도 System 권한을 통과해야 한다.
+- 미인가 공장 호출은 `403`, DynamoDB/S3 지연은 `504`. Bedrock 비활성/실패 시 규칙 파서·템플릿으로 degrade한다.
+
+응답 envelope: `answer`(Markdown), `intent`, `factory_id`, `time_scope`, `evidence`(`confirmed`/`inferred`/`missing`), `image_ref`, `generator`(`bedrock`|`rule`), `model_tier`, `router`(`llm`|`rule`). raw model id는 노출하지 않는다.
+
+자세한 동작은 [AI 채팅 어시스턴트](component-chat-assistant)를 따른다.
+
+---
+
 ## WebSocket Endpoint
 
 | Method | Path | 인증 | 동작 | 백엔드 경로 |
@@ -179,6 +218,8 @@ DDB Streams -> WebSocket push: 1~2초
 ## 관련 문서
 
 * [Dashboard Backend](component-dashboard-backend)
+* [AI 채팅 어시스턴트](component-chat-assistant)
+* [Image Snapshot Pipeline](component-image-snapshot-pipeline)
 * [실시간 갱신 구조](architecture-realtime-update)
 * [데이터 조회 모델](architecture-data-read-models)
 * [Dashboard 데이터 모델](dashboard-data-model)

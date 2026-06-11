@@ -64,11 +64,13 @@
 * [Daily Report Generator](component-daily-report-generator)
 * [Risk Alert Dispatcher](component-risk-alert-dispatcher)
 * [Image Snapshot Pipeline](component-image-snapshot-pipeline)
+* [AI 채팅 어시스턴트](component-chat-assistant)
 
 ## Dashboard
 
 * [Dashboard Backend](component-dashboard-backend)
 * [Dashboard Web](component-dashboard-web)
+* [AI 채팅 어시스턴트](component-chat-assistant)
 * [사용자 플로우](dashboard-user-flow)
 * [화면 구성](dashboard-screen-design)
 * [데이터 모델](dashboard-data-model)
