@@ -1,8 +1,9 @@
 # 현재 구현 상태
 
-기준일: 2026-06-09<br>
-통합 상태: Phase 8 complete. 이후 Hub 재생성/Admin UI/factory-b 등록 이력이 추가됐으며,
-Dashboard/Data/Reporting 전체 end-to-end smoke test는 별도 검증 대기
+기준일: 2026-06-14<br>
+통합 상태: 워크스트림 A·B 코드·문서를 단일 repo로 통합 완료(2026-06-10 merge, 코드 충돌 0·앱별 테스트 통과).
+이후 Hub 재생성/Admin UI/factory-b 등록 이력이 추가됐으며, Dashboard/Data/Reporting 전체
+end-to-end smoke test는 실환경 기준 별도 검증 대기
 
 ## Factory A
 

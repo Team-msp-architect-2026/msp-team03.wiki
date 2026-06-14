@@ -4,8 +4,8 @@
 Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면에서 추적하는 통합 관제
 플랫폼이다.
 
-기준일: 2026-06-09<br>
-기준: Phase 8 통합본
+기준일: 2026-06-14<br>
+기준: 최종 통합본 (워크스트림 A·B 코드·문서 단일 repo 통합 완료, 2026-06-10 merge)
 
 ## 대표 아키텍처
 <img width="1000" height="750" alt="agiespi_architecture_overview_final3 drawio" src="https://github.com/user-attachments/assets/5982182f-7a68-4e59-97e3-a2114f0a6b6f" />
@@ -55,7 +55,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 
 | 구분 | 상태 | 근거 |
 | --- | --- | --- |
-| Phase 8 통합 | 통합 완료 | `MERGE_NOTES.md`, `MERGE_TODO.md` Phase 8 complete |
+| 최종 통합 | 통합 완료 | 워크스트림 A(`Aegis-pi`)·B(`dashboard_vpc`) 코드·문서를 단일 repo로 통합(2026-06-10 merge, 코드 충돌 0·앱별 테스트 통과). README 최종 통합본 기준 |
 | Factory A baseline | 배포 검증 완료 | Safe-Edge K3s, failover/failback, Hub-Spoke 연결 이력 |
 | Factory B/C testbed | 배포 검증 완료 이력 있음 | dummy generator, hostPath outbox, IoT Core/S3 raw 분리 적재 이력. Phase 8 이후 factory-b 재등록 및 sync 검증 이력 있음 |
 | Data pipeline | 구현 완료 및 배포 검증 완료 이력 있음 | DataProcessor, GraphAggregator5m, CloudInfra collector, RiskAlertDispatcher 코드와 운영 문서 |
