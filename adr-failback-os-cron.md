@@ -46,3 +46,7 @@ Operator는 현재 범위보다 복잡하고, 수동 실행은 무인 복구를 
 - 실행 시점은 cron 주기와 worker2 Ready 판정에 의존한다.
 - workload가 worker2로 돌아온 뒤 InfluxDB write와 Longhorn healthy를 별도로 확인한다.
 - OS cron 자체가 중단되면 자동 failback은 일어나지 않으므로 K3s scheduler HA와 동일시하지 않는다.
+
+---
+
+> 운영 맥락: [모범사례와 실패사례 §1.3 · §6.1](lessons-learned)

@@ -173,6 +173,7 @@ ECS/ALB 장애
 ---
 
 > **관련 문서**
+> - [모범사례와 실패사례](lessons-learned)
 > - [AI Snapshot hostPath ADR](adr-snapshot-to-hostpath)
 > - [Failback OS cron ADR](adr-failback-os-cron)
 > - [Hub 재생성 운영](operations-hub-rebuild)

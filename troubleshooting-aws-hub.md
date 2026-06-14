@@ -239,5 +239,6 @@ aws logs tail /aws/lambda/AEGIS-Lambda-CloudInfraSlowCollector --since 10m
 ---
 
 > **관련 문서**
+> - [모범사례와 실패사례](lessons-learned)
 > - [운영 — Hub 재시작](operations-hub-rebuild)
 > - [ADR — Foundation / Hub 분리](adr-foundation-hub-split)

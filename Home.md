@@ -78,6 +78,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | Dashboard | [사용자 플로우](dashboard-user-flow), [화면 구성](dashboard-screen-design), [데이터 모델](dashboard-data-model) |
 | 운영 | [Hub 재시작](operations-hub-rebuild), [factory-b/c 테스트베드](operations-factory-bc-testbed), [Data Dashboard 운영](operations-data-dashboard), [Data Pipeline 운영](operations-data-pipeline), [Daily Report 운영](operations-daily-report), [Alerting 운영](operations-alerting), [Image Snapshot 운영](operations-image-snapshot), [통합 Build/Destroy](operations-integrated-build-destroy), [AWS Hub 트러블슈팅](troubleshooting-aws-hub) |
 | 보안/참조 | [인증과 RBAC](security-auth-rbac), [런타임 설정](reference-runtime-config), [S3 구조](reference-s3-structure), [API 명세](reference-api), [비용 기준서](reference-cost-estimate) |
+| 모범사례·문제해결 | [모범사례와 실패사례](lessons-learned), [AWS Hub 트러블슈팅](troubleshooting-aws-hub) |
 
 ## 공개 문서 기준
 

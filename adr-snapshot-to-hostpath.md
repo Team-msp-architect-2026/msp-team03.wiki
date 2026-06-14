@@ -38,3 +38,7 @@ worker2가 격리되면 기존 Pod/VolumeAttachment가 남아 worker1의 AI Pod�
 - 현재 worker2 snapshot-uploader가 presigned PUT으로 S3 원본을 장기 저장
 
 후속 uploader는 이 결정의 hostPath를 읽지만, worker1 upload failover를 추가하지는 않았다. uploader와 outbox는 worker2 단일 배치/RWO PVC 제약이 남아 있다.
+
+---
+
+> 운영 맥락: [모범사례와 실패사례 §1.4 · §5.1](lessons-learned)

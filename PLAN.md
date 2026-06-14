@@ -107,6 +107,12 @@ msp-team03.wiki/
 | `operations-integrated-build-destroy.md` | 운영 | 전체 build/destroy 보호 순서 |
 | `project-current-status.md` | 시작하기 | 현재 완료·검증·잔여 작업 |
 
+### 운영 회고 문서 (2026-06-14 추가, 1개)
+
+| 파일 | 위치 | 목적 |
+| --- | --- | --- |
+| `lessons-learned.md` | 참조 및 문제 해결 | 모범사례(Best Practices)와 실패사례(Failure Cases) 회고. 출처: `docs/ops/04_troubleshooting.md`, `docs/ops/09_failover_failback_test_results.md`, `docs/ops/10_edge_workload_placement.md` |
+
 ## 6. 이미지 관리
 
 대표 이미지는 `architecture.png`로 통일한다. Wiki에서 다른 철자나 임시 파일명을 만들지 않는다.

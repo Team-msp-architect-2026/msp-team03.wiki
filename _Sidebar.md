@@ -124,4 +124,5 @@
 * [S3 구조](reference-s3-structure)
 * [API 명세](reference-api)
 * [비용 기준서](reference-cost-estimate)
+* [모범사례와 실패사례](lessons-learned)
 * [AWS Hub 문제 해결](troubleshooting-aws-hub)
