@@ -41,6 +41,43 @@ CloudWatch Container Insights: 기본 비활성
 
 ---
 
+## 비용 모델과 수집 원칙
+
+비용의 대부분은 CloudWatch `GetMetricData`이고, 이는 **"받는 metric 개수 × 수집 주기"에 비례**한다. 단가는 `$0.01 / 1,000 metrics`이며 CloudWatch 무료 티어(1M API 요청)에서 `GetMetricData`는 제외되어 첫 metric부터 과금된다.
+
+```text
+metric 1개 1분 수집 = 43,200회/월 ≈ $0.43/월
+metric 1개 5분 수집 =  8,640회/월 ≈ $0.086/월
+```
+
+따라서 같은 데이터라도 **출처를 고르면 과금 여부가 갈린다**. 비용은 사용률 metric에서만 발생한다.
+
+| 데이터 | 출처 | 과금 |
+|---|---|---|
+| 상태(available / ACTIVE / Synced) | `Describe*`, ArgoCD CRD | 무료 |
+| 카운트(ECS desired/running, ALB healthy host, DLQ depth) | `DescribeServices`, `DescribeTargetHealth`, SQS `GetQueueAttributes` | 무료 |
+| node/pod CPU·메모리 | Kubernetes Metrics API (metrics-server) | 무료 |
+| 사용률·rate(CPU%, 메모리%, 5xx, latency, throttle, error, eviction) | CloudWatch `GetMetricData` | **유료** |
+
+비용 절감 레버:
+
+- 상태값은 `Describe`로, DLQ depth는 `GetQueueAttributes`로 받아 CloudWatch 과금을 회피한다.
+- 자주 안 변하는 사용률(Redis/RDS)은 Slow(5분)로 옮겨 해당 metric 비용을 1/5로 낮춘다.
+- `GetMetricData`는 한 호출에 최대 500 metric까지 배치한다(호출 수는 줄지만 metric당 과금은 동일).
+- fast 사용률 metric 수를 줄이면 비용은 선형으로 감소한다.
+
+대략 비용(사용률 metric ~25~35개, 대부분 fast 1분, **상시 가동 기준**):
+
+```text
+필요 metric만 collector 수집(Container Insights OFF): ~$11~17/월
+  (CloudWatch GetMetricData가 ~$10~15로 동인, 나머지 Lambda/DDB/S3는 합쳐 ~$1 내외)
+CloudWatch Container Insights 전체 상시 ON:           ~$65~75/월
+```
+
+데모 build/destroy 운영 패턴에서는 stack 가동 시간만 과금되어 실제 비용은 훨씬 낮다. 환경별 합계는 [비용 기준서](reference-cost-estimate)를 따른다.
+
+---
+
 ## Fast Collector
 
 Fast Collector는 AWS control API, CloudWatch, DynamoDB를 사용한다.

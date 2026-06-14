@@ -121,6 +121,31 @@ aws logs tail /aws/lambda/AEGIS-Lambda-SnapshotPresigner --since 10m
 
 정상 요청은 presigned PUT URL을 반환한다. endpoint는 image bytes를 받지 않으며 object key는 Lambda가 생성한다.
 
+## Refresh와 데이터 단절 상태 해석
+
+이 파이프라인의 핵심 설계는 **들어온 데이터뿐 아니라 "데이터가 안 들어오고 있다"는 사실도 상태로 저장**하는 것이다. 새 메시지가 들어올 때만 risk를 계산하면, 공장이 꺼진 뒤 `LATEST`가 마지막 정상 상태(예: score 100)에 멈춰 정상처럼 보이는 문제가 생긴다.
+
+이를 막기 위해 `AEGIS-Lambda-DataProcessor`에 `refresh_pipeline_status` action 분기를 두고, EventBridge Scheduler가 1분마다 새 센서 메시지 없이도 실행한다.
+
+```json
+{ "action": "refresh_pipeline_status", "factories": ["factory-a", "factory-b", "factory-c"] }
+```
+
+refresh는 마지막 `factory_state` 원본은 그대로 두고, **현재 시점 기준으로 `pipeline_status`와 `risk`만 재계산**한다. 데이터가 5분 이상 끊기면 `risk.score`가 0으로 떨어지고 `top_causes`에 `data_freshness` / `pipeline_status_outage`(source `gate`)가 남으며, `HISTORY#STATE`에도 끊긴 시점부터의 스냅샷이 누적되어 "언제부터 끊겼는지"를 추적할 수 있다.
+
+`processed_agg`(그래프 bucket)는 계속 생성되지만, 새 관측값이 없는 bucket은 `source_count=0`, `sensor={}`, `infra={}`로 비우고 risk만 단절 상태를 반영한다(예전 센서값을 최신 bucket에 채우지 않는다).
+
+Front/Backend가 데이터 단절로 해석하는 조합:
+
+```text
+source_count = 0
+sensor = {}  /  infra = {}
+risk.score = 0
+top_causes에 data_freshness / pipeline_status_outage 존재
+```
+
+상세 설명: [데이터 생명주기](architecture-data-lifecycle), [데이터 Read Models](architecture-data-read-models).
+
 ## Hub 재생성 후 EKS access
 
 ```bash

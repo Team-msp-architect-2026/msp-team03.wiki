@@ -140,6 +140,22 @@ checkbox를 사용한다. 삭제는 확인 dialog 후 수행한다.
 
 좁은 화면에서는 table과 editor를 단일 열로 전환하고 table은 가로 스크롤한다.
 
+## 화면별 데이터 소스 매핑
+
+각 화면이 어떤 API와 read model을 소비하는지 정리한다. 필드 스키마 상세는 [데이터 모델](dashboard-data-model), 엔드포인트는 [API 명세](reference-api)를 따른다.
+
+| 화면 | API | read model | 화면을 채우는 주요 필드 |
+|---|---|---|---|
+| Fleet `/` | `GET /factories` | `LATEST` (GSI `LATEST` / `RISK#` 정렬) | `factory_id`, `risk.level`·`risk.score`, `risk.top_causes[0..2].name`, `infra_state.node_summary.ready/total`, `pipeline_status.status`, `updated_at`, `last_factory_state_at`·`last_infra_state_at`(stale 판단) |
+| Factory Overview | `GET /factories/{id}` | `LATEST` (GetItem) | `dashboard.display_status`, `risk.score/level`, `risk.top_causes[]`, `factory_state.sensor.*_avg`(온/습/기압), `factory_state.ai_result.{fire,fall,bend}_score`, `infra_state.workload_summary`, `infra_state.device_summary.*_available` |
+| Environment History | `GET /factories/{id}/history?window=` | `1H`→`HISTORY#STATE`(원시, max 500), `6/12/24H`→`GRAPH#5M`(집계) | `timestamp`, `risk_score`·`risk_level`, sensor `*_avg`, AI `*_score`, `bucket_seconds`(sampling note), `top_cause_names[]`(1H 원시 구간만) |
+| Infrastructure | `GET /factories/{id}` + history | `LATEST.infra_state` + `GRAPH#5M`/`HISTORY#STATE` | node table·`node_summary`, `workload_summary`/workloads status, `device_summary`, `pipeline_status`, 자원 차트(history) |
+| Timeline | `GET /factories/{id}/history?window=` | `≤1H`→`HISTORY#STATE` 원시, `>1H`→`GRAPH#5M` | risk level 변경·score 10점 이상 급락/회복 event, `top_cause_names`(집계 item은 원인 필드 없어 `top_causes 없음`) |
+| Cloud Infra `/cloud-infra` | cloud infra 조회 | `CLOUD#infra/LATEST`(fast/slow), `HISTORY#FAST/SLOW` | `status`(normal/warning/critical/unknown), `reasons[]`(근거 chip), `errors[]`(수집 실패), fast/slow 수집 age, 최근 1시간 흐름(HISTORY) |
+| Reports `/reports` | `GET /reports`, `GET /reports/{date}/{id}` | report DynamoDB / S3 report 객체 | 공장·날짜 selector, Markdown 본문, PDF/Word export(ready 상태일 때만) |
+
+> 핵심 규칙: `window=1h`는 원인(`top_cause_names`)이 있는 `HISTORY#STATE`를, 그보다 긴 구간은 원인 없는 `GRAPH#5M` 집계를 조회한다. `null`·미수신 값은 정상으로 해석하지 않고 `-`/미계산/수집 대기/미확인으로 표시한다.
+
 ## 상태와 데이터 신뢰도
 
 | 화면 상태 | 시각 처리 |

@@ -83,6 +83,7 @@
 
 * [Hub 재시작](operations-hub-rebuild)
 * [Factory B/C 테스트베드](operations-factory-bc-testbed)
+* [Dummy Generator 백테스트](operations-dummy-generator-backtest)
 * [Data Dashboard 운영](operations-data-dashboard)
 * [Data Pipeline 운영](operations-data-pipeline)
 * [Daily Report 운영](operations-daily-report)

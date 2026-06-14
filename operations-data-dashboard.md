@@ -56,6 +56,80 @@ Web workflow:
 
 secret 값과 Cognito 사용자 식별자는 문서나 Terraform state에 기록하지 않는다.
 
+## Backend 이미지 Rollout
+
+backend 코드가 `main`에 push되면 `dashboard-backend` workflow가 테스트 후 ECR에 `sha-<7자리 git sha>`와 `latest` 두 태그를 push한다. **운영 ECS 배포에는 재현 가능한 `sha-*` 태그만 사용하고 `latest`는 쓰지 않는다.**
+
+배포할 이미지 태그를 고른 뒤 운영 스크립트로 반영한다.
+
+```bash
+scripts/ops/deploy-dashboard-backend.sh sha-<git-sha>
+```
+
+스크립트가 보장하는 순서:
+
+1. ECR에 해당 `sha-*` 태그가 존재하는지 확인
+2. `infra/data-dashboard` Terraform validate
+3. `backend_container_image=<ECR sha tag>`로 apply → 새 task definition revision 생성
+4. ECS service rolling update 후 `services-stable` 대기
+5. running task image/health, ALB target health 확인
+6. `/healthz`, `/readyz`, 비인증 엔드포인트 401, 인증 후 200 확인
+7. 동일 image override 기준 post-apply plan이 `No changes`인지 확인
+
+Terraform state의 backend image tag를 immutable `sha-*`로 고정해 두므로, 코드 push만으로는 ECS가 자동 rollout되지 않는다. 항상 위 스크립트(=Terraform apply)를 거쳐야 새 이미지가 반영된다.
+
+## RBAC 사용자 관리
+
+공장별 접근 제어는 네 계층이 함께 강제한다.
+
+| 계층 | 역할 |
+|---|---|
+| Cognito User Pool | 로그인, MFA, 임시 비밀번호, 세션 |
+| RDS PostgreSQL | `app_user` / `factory` / `user_factory_access` / `audit_log` |
+| FastAPI Backend | Cognito JWT `sub` → RDS `app_user` 조회 → 공장별 인가 |
+| Dashboard Web | `/admin/users` 사용자 관리 화면 |
+
+서버가 강제하는 접근 제어:
+
+| API | 권한 기준 |
+|---|---|
+| `GET /factories` | 접근 가능한 공장만 반환 |
+| `GET /factories/{id}` · `/history` | 권한 없으면 `403` |
+| `GET /reports` · `/reports/{date}/{id}` | 접근 가능한 공장만 / 권한 없으면 `403` |
+| `GET /ws/factories/{id}` | 구독 전 권한 검증, 없으면 close `4003` |
+| `/admin/users` | `super_admin` / `org_admin`만 |
+
+초기 관리자 부트스트랩(1회):
+
+1. 운영자가 Cognito Hosted UI에서 로그인할 사용자를 준비하고 그 `sub`를 확인한다.
+2. Terraform variable `rbac_bootstrap_super_admin_subs`에 해당 `sub`를 **임시로** 설정하고 `infra/data-dashboard` apply 후 backend를 재배포한다.
+3. Dashboard `/admin/users`에서 실제 본사 관리자 계정/권한을 설정한다.
+4. `rbac_bootstrap_super_admin_subs`를 빈 값으로 되돌리고 다시 apply/deploy한다.
+
+운영 주의:
+
+- Cognito `sub`는 개인 식별자이므로 문서·state에 남기지 않는다.
+- 비밀번호는 Cognito 임시 비밀번호/초기 설정 흐름으로만 다루고 RDS에는 저장하지 않는다.
+- `DELETE /admin/users/{id}`는 Cognito 사용자 disable + RDS `disabled` 표시의 soft-delete다.
+- backend startup은 `DATABASE_AUTO_CREATE_METADATA=true`일 때 RBAC metadata table을 idempotent하게 생성하고 `DASHBOARD_FACTORY_IDS`를 `factory` table에 동기화한다.
+
+## History 조회 경로와 알려진 이슈
+
+`/history` 다중 공장 동시 조회에서 cascade 504가 발생했던 이력이 있어(2026-05-28), window 구간별로 조회 대상 read model을 분리했다([ADR — 다해상도 History 저장](adr-multi-resolution-history) 구현 완료, 2026-05-29).
+
+| window | 조회 read model | 최대 아이템 |
+|---|---|---|
+| `1h` | `HISTORY#STATE#` (max_items=500 cap, ScanIndexForward=False) | 500 |
+| `6h` | `GRAPH#5M#` | ~72 |
+| `12h` | `GRAPH#5M#` | ~144 |
+| `24h` | `GRAPH#5M#` | ~288 |
+
+현행 한계(기준일 2026-05-29):
+
+- `HISTORY#STATE` TTL은 목표 2h이나 현재 48h. `HISTORY_TTL_HOURS=2`로 data-pipeline 재배포 + 기존 아이템 자연 만료가 필요하다. TTL이 48h인 동안은 max_items=500 cap을 유지한다.
+- `window=1h`에서 500개를 초과하는 스파이크 구간은 유실될 수 있다.
+- 해당 공장에 `GRAPH#5M` 데이터가 없으면 빈 배열을 반환하므로 차트가 빈 상태로 표시된다.
+
 ## Health와 Ready
 
 ```bash

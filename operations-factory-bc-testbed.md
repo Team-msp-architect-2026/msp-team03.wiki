@@ -126,4 +126,4 @@ IoT Rule, DataProcessor 로그, DynamoDB `FACTORY#factory-b/c`의 `LATEST`도 �
 - factory-c VirtualBox NAT 주소가 중복되면 K3s `node-ip`와 `flannel-iface`를 host-only NIC로 고정한다.
 - factory-b clock drift가 크면 `sudo chronyc makestep` 후 파일 timestamp와 S3 LastModified를 다시 비교한다.
 
-관련 문서: [Data Pipeline 운영](operations-data-pipeline), [Hub 재구축](operations-hub-rebuild)
+관련 문서: [Data Pipeline 운영](operations-data-pipeline), [Hub 재구축](operations-hub-rebuild), [Dummy Generator 백테스트](operations-dummy-generator-backtest)

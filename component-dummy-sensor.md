@@ -171,4 +171,5 @@ publisher Pod는 dummy generator가 파일을 쓰는 worker node에 떠야 한�
 > - [Edge IoT Publisher](component-edge-iot-publisher)
 > - [Spoke 타입 비교](concept-spoke-types)
 > - [운영 - factory-b/c 테스트베드](operations-factory-bc-testbed)
+> - [Dummy Generator Risk Coverage 백테스트](operations-dummy-generator-backtest)
 > - [IoT 데이터 계약](architecture-iot-data-contract)

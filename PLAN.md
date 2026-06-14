@@ -105,6 +105,7 @@ msp-team03.wiki/
 | `operations-alerting.md` | 운영 | Slack alert 배포와 noise control |
 | `operations-image-snapshot.md` | 운영 | snapshot uploader/presigner 운영 |
 | `operations-integrated-build-destroy.md` | 운영 | 전체 build/destroy 보호 순서 |
+| `operations-dummy-generator-backtest.md` | 운영 | factory-b/c dummy generator risk coverage 검증 기록 |
 | `project-current-status.md` | 시작하기 | 현재 완료·검증·잔여 작업 |
 
 ### 운영 회고 문서 (2026-06-14 추가, 1개)

@@ -52,8 +52,10 @@ Aegis-Pi는 독립 생명주기를 갖는 세 비용 계층으로 나뉜다. 이
 | CloudWatch Container Insights(EKS observability) | +$65~75 / 월 | 기본 OFF. 2-node 현재 규모 기준 |
 
 CloudInfra Fast/Slow collector는 Container Insights를 켜지 않고 EKS/ECS 상태를 DynamoDB/S3 read
-model로 요약 저장하는 비용 절감 경로이며, 추가 비용은 월 ~$1~3 수준이다(주로 CloudWatch
-GetMetricData API).
+model로 요약 저장하는 비용 절감 경로다. 비용 동인은 CloudWatch `GetMetricData`(사용률 metric
+개수 × 수집 주기)이며, **상시 가동 기준 ~$11~17/월**(Container Insights 전체 상시 ON은 ~$65~75/월).
+데모 build/destroy 패턴에서는 stack 가동 시간만 과금되어 ~$1~3 수준으로 떨어진다. 수집 원칙과
+비용 레버는 [Cloud Infra Collector](component-cloud-infra-collector)를 참조한다.
 
 ### 사용 시간 패턴별 (Hub 기본)
 
@@ -144,7 +146,7 @@ foundation을 모두 내린다. 삭제 예약된 KMS key는 대기 기간 동안
 | NAT Gateway 단일 AZ (2 → 1) | NAT 고정비용 약 50% 절감 |
 | RDS PostgreSQL Single-AZ | Multi-AZ 대비 인스턴스 1개만 사용 |
 | Redis 단일 노드 | cluster mode 대비 ~30% 절감 |
-| CloudInfra collector + Container Insights OFF | 관측 비용 월 ~$65~75 → ~$1~3 |
+| CloudInfra collector + Container Insights OFF | 관측 비용 월 ~$65~75(상시 ON) → 상시 ~$11~17, 데모 패턴 ~$1~3 |
 | Reporting on-demand 배포 | 검증 시에만 비용 발생 |
 
 후속 검토 후보로는 Fargate Spot(stateless task ~70% 절감), Bedrock 모델 다운그레이드, VPC
