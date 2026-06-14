@@ -41,4 +41,4 @@ worker2가 격리되면 기존 Pod/VolumeAttachment가 남아 worker1의 AI Pod�
 
 ---
 
-> 운영 맥락: [모범사례와 실패사례 §1.4 · §5.1](lessons-learned)
+> 운영 맥락: [모범사례와 실패사례 §1.4 · §6.1](lessons-learned)
