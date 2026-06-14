@@ -1,6 +1,6 @@
 # 비용 기준서 (AWS 월 추정 비용)
 
-기준일: 2026-06-09<br>
+기준일: 2026-06-14<br>
 상태: 구현 기준 비용 산정 (온디맨드, ap-south-1)<br>
 근거: `docs/ops/15_aws_cost_baseline.md`, `docs/ops/25_daily_factory_report_cost.md`
 
