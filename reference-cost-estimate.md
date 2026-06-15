@@ -11,7 +11,7 @@ Free Tier 적용 여부에 따라 달라질 수 있다.
 
 ## 비용 구조 요약
 
-Aegis-Pi는 독립 생명주기를 갖는 세 비용 계층으로 나뉜다. 이 프로젝트는 상시 가동이 아니라
+Aegis-Pi 비용은 독립 생명주기를 갖는 VPC/Reporting 계층과 telemetry 사용량 계층으로 나뉜다. 이 프로젝트는 상시 가동이 아니라
 **작업 시에만 스택을 build하고 사용 후 destroy하는 데모 운영 패턴**을 기준으로 하며, 이것이 실비를
 좌우하는 가장 큰 변수다.
 
@@ -19,6 +19,7 @@ Aegis-Pi는 독립 생명주기를 갖는 세 비용 계층으로 나뉜다. 이
 | --- | ---: | ---: | --- |
 | Control / Management VPC (Hub) | ~$188 / 월 | 가동 시간 비례 | EKS·EC2·NAT 중심 고정비용 |
 | Data / Dashboard VPC | ~$178 / 월 | ~$8 / 월 (16h) | ECS·NAT·ALB·RDS·Redis 중심 |
+| Data Pipeline usage | 단일 공장 ~$40~50 / 월 | 가동 시간 비례 | IoT·Lambda·S3·DynamoDB·Alert·CloudInfra Collector |
 | Reporting (on-demand) | — | ~$11 ~ 16 / 월 | 필요 시 배포·검증 후 destroy |
 
 두 VPC는 별도 스택이므로 동시에 상시 가동하면 비용이 합산된다. 실제 운영은 필요한 계층만 켜고
@@ -92,22 +93,84 @@ model로 요약 저장하는 비용 절감 경로다. 비용 동인은 CloudWatc
 
 ### 데모 운영 패턴 (월 2회 × 8h = 16h/월)
 
-| 운영 패턴 | 고정 | 사용량(factory-a) | 합계 |
+| 운영 패턴 | 고정 | 사용량 | 합계 |
 | --- | ---: | ---: | ---: |
-| 상시 가동 (24/7) | ~$178.35 / 월 | ~$1.9 / 월 | **~$180 / 월** |
-| 데모 운영 (16h/월) | ~$7.73 / 월 | ~$1.9 / 월 | **~$8~10 / 월** |
+| 상시 가동 (24/7) | ~$178.35 / 월 | Data Pipeline 별도 산정 | **~$180 / 월** |
+| 데모 운영 (16h/월) | ~$7.73 / 월 | 소액 | **~$8~10 / 월** |
 
 데모 운영 패턴은 상시 가동 대비 90% 이상을 절감하는 핵심 수단이다. factory-b/c를 추가하면
-IoT 메시지 수에 비례해 사용량(S3 PUT, DynamoDB write, Bedrock token)이 증가한다.
+IoT 메시지 수에 비례해 Data Pipeline 사용량(S3 PUT, DynamoDB write, Lambda, alert)이 증가한다.
 
-### 사용량 기반 비용 (factory-a 단독, 관제 트래픽 가정)
+### 사용량 기반 비용
 
-CloudFront, Lambda(data processor / notifier / collector), DynamoDB read/write/Streams, S3
-request, Route53 query 등을 합산한 사용량은 월 **~$1.9** 수준이며 대부분 Free Tier 내에 든다.
+Dashboard VPC 자체의 고정비는 위 표의 ECS/NAT/ALB/RDS/Redis가 대부분이다. IoT 메시지, Lambda
+data processor, S3 raw/processed, DynamoDB read/write, alert dispatcher, CloudInfra collector처럼
+공장 telemetry에서 발생하는 사용량은 [Data Pipeline 상시 운영](#3-data-pipeline-상시-운영)에서 별도로 산정한다.
 
 ---
 
-## 3. Reporting (Daily Factory Report)
+## 3. Data Pipeline 상시 운영
+
+Data Pipeline은 24/7 운영 시 데모 운영과 비용 양상이 다르다. 기준은 단일 공장 1개, 30일/730시간,
+온디맨드, Free Tier·세금·크레딧 제외다.
+
+| 기능 | 문서상 데이터량 | 단일 공장 월 처리량 | 비용 영향 |
+| --- | ---: | ---: | --- |
+| `factory_state` 수집 | 3초 주기 | 864,000건 | IoT, Lambda, S3 raw/processed, DynamoDB write의 주 비용원 |
+| `infra_state` 수집 | 20초 주기 | 129,600건 | `factory_state`보다 적지만 동일 처리 경로 사용 |
+| DataProcessor refresh | 1분 × 공장 | 43,200회 | freshness/risk 재평가, `state_snapshot` 추가 생성 |
+| GraphAggregator5m | 5분 × 공장 | 8,640 bucket | 장기 그래프 비용 절감용, 자체 비용은 작음 |
+| CloudInfra Fast | 1분 | 43,200회 | CloudWatch `GetMetricData` 비용 발생 |
+| CloudInfra Slow | 5분 | 8,640회 | EKS/Kubernetes/S3 freshness 요약 |
+| AlertDispatcher | `state_snapshot` + cloud snapshot | 약 1.1M event | S3 event, Lambda, S3 GET, DynamoDB alert state |
+
+단일 공장에서도 `factory_state` 1건은 raw 1개와 processed `factory_state`/`risk_score`/`state_snapshot`
+3개를 만들고, `infra_state` 1건은 raw 1개와 processed `infra_state`/`state_snapshot` 2개를 만든다.
+따라서 24/7 단일 공장 기준 S3 PUT은 월 약 390만 건 이상으로 추정한다.
+
+| 비용 항목 | 단일 공장 24/7 월 비용감 | 비고 |
+| --- | ---: | --- |
+| IoT Core 메시지 + IoT Rule | ~$1~2 | `factory_state` + `infra_state` publish와 rule action |
+| Lambda DataProcessor | ~$0.2~1 + duration | IoT trigger + 1분 refresh |
+| S3 raw PUT | ~$5 | raw object 약 99만 건 |
+| S3 processed / processed_agg / cloud snapshot PUT | ~$14~16 | 작은 JSON object 다수 |
+| DynamoDB read/write | ~$1~3+ | item 크기와 read consistency에 따라 증가 |
+| GraphAggregator / AlertDispatcher | ~$1~3+ | S3 event, S3 GET, DynamoDB alert state 포함 |
+| CloudInfra Collector | ~$11~17 | 공장 수보다 cloud metric 수와 수집 주기에 좌우 |
+| EventBridge Scheduler | 거의 0 | Free Tier 내면 사실상 0 |
+| **Data Pipeline 합계** | **~$40~50 / 월** | CloudWatch Logs, S3 저장 용량, 이미지 binary 증가분 제외 |
+
+공장 1개를 추가할 때마다 `factory_state` 864,000건/월, `infra_state` 129,600건/월이 추가된다.
+Management VPC와 Dashboard VPC는 대부분 고정비이므로 공장 수에 선형 비례하지 않고, 주로 Data
+Pipeline 사용량만 증가한다.
+
+| 추가 항목 | 공장 1개 추가 시 월 증가분 |
+| --- | ---: |
+| `factory_state` 3초 주기 | +864,000건 |
+| `infra_state` 20초 주기 | +129,600건 |
+| IoT / IoT Rule | +~$1~2 |
+| Lambda DataProcessor | +~$0.2~1 |
+| S3 raw PUT | +~$5 |
+| S3 processed PUT | +~$14~16 |
+| DynamoDB read/write | +~$1~3 |
+| GraphAggregator / AlertDispatcher | +~$1~3 |
+| CloudInfra Collector | 거의 증가 없음 |
+| **합계** | **+~$18~25 / 월** |
+
+상시 운영 기준 전체 비용은 다음처럼 잡는다.
+
+| 공장 수 | Data Pipeline | Management VPC / Hub | Dashboard VPC | 기본 합계 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1개 | ~$40~50 | ~$188 | ~$180 | **~$408~418 / 월** |
+| 2개 | ~$58~75 | ~$188 | ~$180 | **~$426~443 / 월** |
+| 3개 | ~$76~100 | ~$188 | ~$180 | **~$444~468 / 월** |
+
+위 합계에는 Reporting, AI Chat, 이미지 snapshot binary 저장량, CloudWatch Logs, S3 저장 용량 누적,
+외부 data transfer, Cognito MAU 증가분은 포함하지 않는다.
+
+---
+
+## 4. Reporting (Daily Factory Report)
 
 Reporting은 상시 리소스가 아니라 EventBridge → Step Functions → Lambda → Bedrock으로 구성된
 on-demand 스택이다. 필요할 때 배포하고 검증 후 destroy한다.
@@ -124,7 +187,7 @@ on-demand 스택이다. 필요할 때 배포하고 검증 후 destroy한다.
 
 ---
 
-## 4. Destroy 이후 잔여 비용
+## 5. Destroy 이후 잔여 비용
 
 | 상태 | 잔여 비용 | 내용 |
 | --- | ---: | --- |
@@ -138,7 +201,7 @@ foundation을 모두 내린다. 삭제 예약된 KMS key는 대기 기간 동안
 
 ---
 
-## 5. 적용된 절감 수단
+## 6. 적용된 절감 수단
 
 | 수단 | 효과 |
 | --- | --- |
@@ -147,6 +210,7 @@ foundation을 모두 내린다. 삭제 예약된 KMS key는 대기 기간 동안
 | RDS PostgreSQL Single-AZ | Multi-AZ 대비 인스턴스 1개만 사용 |
 | Redis 단일 노드 | cluster mode 대비 ~30% 절감 |
 | CloudInfra collector + Container Insights OFF | 관측 비용 월 ~$65~75(상시 ON) → 상시 ~$11~17, 데모 패턴 ~$1~3 |
+| Multi-resolution history | 24h raw query 대신 `GRAPH#5M` 사용, DynamoDB hot item과 query 폭증 완화 |
 | Reporting on-demand 배포 | 검증 시에만 비용 발생 |
 
 후속 검토 후보로는 Fargate Spot(stateless task ~70% 절감), Bedrock 모델 다운그레이드, VPC
@@ -155,7 +219,27 @@ Interface Endpoint(NAT data processing 우회) 등이 있다. 이는 [로드맵]
 
 ---
 
-## 6. 갱신 규칙
+## 7. 별도 책정 항목
+
+아래 항목은 기본 합계에 포함하지 않거나, 일부만 포함한다.
+
+| 기능 | 월 비용감 | 제외/분리 이유 |
+| --- | ---: | --- |
+| Reporting / Daily Report | $0~16 / 월 | 실행 빈도 기반. 3개 공장 30일 매일 생성 시 $10.8~16.2 |
+| AI Chat Bedrock | $0.4~2.5 / 월 | 월 720회 질의 기준, 모델 조합과 precise 비율에 따라 변동 |
+| Image snapshot binary 저장 | 사용량 의존 | 이미지 이벤트 수와 파일 크기 고정값 없음 |
+| CloudWatch Logs | 사용량 의존 | Lambda/ECS log volume과 retention에 따라 변동 |
+| S3 저장 용량 누적 | 사용량 의존 | `raw/` 90일 후 Glacier IR, `processed/` 365일 후 Standard-IA |
+| Data transfer | 사용량 의존 | Dashboard 이미지 조회, S3/CloudFront 외부 전송량에 따라 변동 |
+| Cognito | MAU 의존 | 사용자 수 기준. 핵심 고정비에서는 제외 가능 |
+| Secrets Manager | 일부 포함 | Dashboard VPC의 4 secret $1.60은 포함. Data Pipeline Slack webhook secret 추가분은 소액 |
+| Slack webhook | AWS 비용 아님 | Slack 자체 과금/플랜은 별도 |
+| Domain/Route53 추가 zone | 일부 포함 | Hub/Dashboard 기본 zone은 포함. 추가 도메인은 별도 |
+| WAF/CloudFront Web hosting | 사용량 의존 | CloudFront request/traffic 증가는 별도 사용량 항목 |
+
+---
+
+## 8. 갱신 규칙
 
 다음 변경이 생기면 비용을 재산정한다.
 
