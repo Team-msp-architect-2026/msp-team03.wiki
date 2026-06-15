@@ -19,7 +19,7 @@ Aegis-Pi는 독립 생명주기를 갖는 세 비용 계층으로 나뉜다. 이
 | --- | ---: | ---: | --- |
 | Control / Management VPC (Hub) | ~$188 / 월 | 가동 시간 비례 | EKS·EC2·NAT 중심 고정비용 |
 | Data / Dashboard VPC | ~$178 / 월 | ~$8 / 월 (16h) | ECS·NAT·ALB·RDS·Redis 중심 |
-| Reporting (on-demand) | — | ~$11~16 / 월 | 필요 시 배포·검증 후 destroy |
+| Reporting (on-demand) | — | ~$11 ~ 16 / 월 | 필요 시 배포·검증 후 destroy |
 
 두 VPC는 별도 스택이므로 동시에 상시 가동하면 비용이 합산된다. 실제 운영은 필요한 계층만 켜고
 검증 후 내리는 방식으로 대부분의 고정비용을 회피한다.
