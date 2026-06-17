@@ -139,7 +139,7 @@ Dashboard 사용자 흐름은 아래 경로다.
 ```text
 Browser
   -> Route 53
-  -> CloudFront + WAF
+  -> CloudFront (+ WAF/IP 제한은 선택·계획 구성)
   -> Cognito Hosted UI
   -> ALB HTTPS api.<도메인>
   -> ECS Fargate Backend

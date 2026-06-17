@@ -99,7 +99,7 @@ Dashboard Backend는 S3를 read-only로 사용한다.
 
 ```text
 processed/{factory_id}/{dataset}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{message_id}.json
-image_snapshot/{factory_id}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{object}
+image_snapshot/factory_id={factory_id}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{object}
 reports/daily/yyyy=YYYY/mm=MM/dd=DD/{factory_id}/report.md
 ```
 

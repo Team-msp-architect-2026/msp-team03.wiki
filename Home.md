@@ -18,7 +18,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | Management VPC AZ별 NAT Gateway | Hub Terraform은 두 AZ subnet을 만들지만 NAT Gateway는 1개만 생성한다. 모든 private route가 단일 NAT를 공유한다. |
 | Data/Dashboard VPC AZ별 NAT Gateway | Data/Dashboard Terraform도 단일 NAT Gateway를 첫 번째 public subnet에 둔다. |
 | A/C Zone 각각의 RDS | RDS는 단일 PostgreSQL 인스턴스다. DB subnet group은 2AZ지만 `multi_az=false`다. |
-| DynamoDB history TTL 단일 표기 | `GRAPH#5M`은 48h, `HISTORY#STATE`는 2h, `LATEST`는 TTL 없음이다. |
+| DynamoDB history TTL 단일 표기 | `GRAPH#5M`은 48h, `HISTORY#STATE`는 목표 2h이나 마지막 문서화된 운영값은 48h다. `LATEST`는 TTL 없음이다. |
 | 단일 report generator Lambda | Reporting은 Step Functions와 7개 Lambda로 구성된다. factory report와 cloud infra report 분기가 있다. |
 | Bedrock Claude 3 Haiku | 코드와 Terraform 기본값은 Claude 3 Sonnet이다. 실제 배포값은 운영 환경 변수로 구분해 확인해야 한다. |
 | Factory 공통 Edge-Agent | Factory A는 `factory-a-log-adapter`와 `edge-iot-publisher`, `snapshot-uploader`를 쓴다. Factory B/C는 VM 로컬 dummy generator와 hostPath outbox, K3s `edge-iot-publisher`를 쓴다. |
@@ -55,12 +55,12 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 
 | 구분 | 상태 | 근거 |
 | --- | --- | --- |
-| 최종 통합 | 통합 완료 | 워크스트림 A(`Aegis-pi`)·B(`dashboard_vpc`) 코드·문서를 단일 repo로 통합(2026-06-10 merge, 코드 충돌 0·앱별 테스트 통과). README 최종 통합본 기준 |
+| 최종 통합 | 통합 완료 | 워크스트림 A(`Aegis-pi`)·B(`dashboard_vpc`) 코드·문서를 단일 repo로 통합(2026-06-10 merge, 코드 충돌 0·앱별 테스트 통과). 최신 상태 기준은 `docs/issues/SESSION_STATE.md` |
 | Factory A baseline | 배포 검증 완료 | Safe-Edge K3s, failover/failback, Hub-Spoke 연결 이력 |
 | Factory B/C testbed | 배포 검증 완료 이력 있음 | dummy generator, hostPath outbox, IoT Core/S3 raw 분리 적재 이력. Phase 8 이후 factory-b 재등록 및 sync 검증 이력 있음 |
 | Data pipeline | 구현 완료 및 배포 검증 완료 이력 있음 | DataProcessor, GraphAggregator5m, CloudInfra collector, RiskAlertDispatcher 코드와 운영 문서 |
 | Dashboard Web/API | 구현 완료 | ECS Fargate FastAPI와 SPA 코드 통합 완료. 2026-06-10 통합 기준 backend pytest 223개, web lint/test 84개/build 검증 통과. 실환경 기능별 smoke는 별도 |
-| Reporting | 구현 완료 및 배포 검증 완료 이력 있음 | Step Functions, 7 Lambda, Bedrock report, S3 report 산출물 |
+| Reporting | 구현 완료, 검증 범위 제한 | Step Functions, 7 Lambda, Bedrock report, S3 report 산출물 코드가 통합됨. 운영 검증 이력은 factory-b 수동 실행 중심이며 factory-a/c와 통합본 smoke는 별도 |
 | Terraform | 부분 검증 완료, 추가 검증 대기 | `terraform fmt -check` 통과. Phase 8 이후 일부 root에서 backend access 기반 state/plan 작업 이력이 있으나 모든 후속 smoke test 전 state ownership 재확인 필요 |
 | AWS/K3s smoke test | 통합본 검증 대기 | Phase 8에서 apply/destroy/import 및 실환경 smoke test는 수행하지 않음 |
 
@@ -76,7 +76,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | 데이터 | [데이터 생명주기](architecture-data-lifecycle), [클라우드 스토리지](architecture-cloud-storage), [IoT 데이터 계약](architecture-iot-data-contract) |
 | 컴포넌트 | [Edge AI 탐지](component-edge-ai-detection), [Factory-A Log Adapter](component-factory-a-log-adapter), [Edge IoT Publisher](component-edge-iot-publisher), [Lambda Data Processor](component-data-processor), [Risk Score Engine](component-risk-score-engine), [Risk Alert Dispatcher](component-risk-alert-dispatcher), [Image Snapshot Pipeline](component-image-snapshot-pipeline) |
 | Dashboard | [사용자 플로우](dashboard-user-flow), [화면 구성](dashboard-screen-design), [데이터 모델](dashboard-data-model) |
-| 운영 | [Hub 재시작](operations-hub-rebuild), [factory-b/c 테스트베드](operations-factory-bc-testbed), [Dummy Generator 백테스트](operations-dummy-generator-backtest), [Data Dashboard 운영](operations-data-dashboard), [Data Pipeline 운영](operations-data-pipeline), [Daily Report 운영](operations-daily-report), [Alerting 운영](operations-alerting), [Image Snapshot 운영](operations-image-snapshot), [통합 Build/Destroy](operations-integrated-build-destroy), [AWS Hub 트러블슈팅](troubleshooting-aws-hub) |
+| 운영 | [Hub 재시작](operations-hub-rebuild), [factory-b/c 테스트베드](operations-factory-bc-testbed), [IoT Fleet 연결성](operations-iot-fleet-connectivity), [Factory-A AI 지연시간](operations-factory-a-ai-latency), [Dummy Generator 백테스트](operations-dummy-generator-backtest), [Data Dashboard 운영](operations-data-dashboard), [Data Pipeline 운영](operations-data-pipeline), [Daily Report 운영](operations-daily-report), [Alerting 운영](operations-alerting), [Image Snapshot 운영](operations-image-snapshot), [통합 Build/Destroy](operations-integrated-build-destroy), [AWS Hub 트러블슈팅](troubleshooting-aws-hub) |
 | 보안/참조 | [인증과 RBAC](security-auth-rbac), [런타임 설정](reference-runtime-config), [S3 구조](reference-s3-structure), [API 명세](reference-api), [비용 기준서](reference-cost-estimate) |
 | 모범사례·문제해결 | [모범사례와 실패사례](lessons-learned), [AWS Hub 트러블슈팅](troubleshooting-aws-hub) |
 

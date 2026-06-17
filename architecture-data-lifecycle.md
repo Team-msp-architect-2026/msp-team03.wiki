@@ -121,7 +121,7 @@ DynamoDB TTL과 S3 lifecycle은 다른 정책이다.
 | 대상 | 정책 |
 | --- | --- |
 | DynamoDB `LATEST` | TTL 없음. 최신 상태 1건을 계속 overwrite |
-| DynamoDB `HISTORY#STATE` | item attribute `ttl`, 2시간 |
+| DynamoDB `HISTORY#STATE` | item attribute `ttl`, 목표 2시간(마지막 문서화된 운영값 48시간) |
 | DynamoDB `GRAPH#5M` | item attribute `ttl`, 48시간 |
 | DynamoDB `HISTORY#FAST` | item attribute `ttl`, 6시간 |
 | DynamoDB `HISTORY#SLOW` | item attribute `ttl`, 24시간 |

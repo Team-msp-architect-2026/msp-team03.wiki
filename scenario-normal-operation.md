@@ -41,6 +41,8 @@ factory-b/c
 ```
 
 Publisher는 성공한 outbox 파일만 삭제한다. 실패한 파일은 남겨 재시도하므로 일시적인 MQTT/TLS 장애가 바로 데이터 폐기로 이어지지 않는다.
+현재 publisher는 persistent MQTT 연결을 유지하고 QoS 1 ack 완료 뒤 파일을 삭제한다. AWS IoT
+Fleet Indexing connectivity가 운영 지표로 쓰이며, 상세 확인은 [IoT Fleet 연결성](operations-iot-fleet-connectivity)을 따른다.
 
 Factory A의 AI 이벤트 이미지는 별도 경로를 사용한다.
 

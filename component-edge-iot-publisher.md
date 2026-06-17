@@ -124,7 +124,10 @@ scan 대상:
 
 ## AWS IoT Core 연결
 
-외부 MQTT 라이브러리 없이 Python `socket` + `ssl`로 MQTT 3.1.1 CONNECT/PUBLISH를 직접 만든다. 전송은 QoS 0 publish다.
+현재 publisher는 `paho-mqtt` 기반 persistent MQTT 연결을 프로세스 생명주기 동안 유지한다. 이전
+short-lived 방식처럼 메시지마다 연결을 열고 닫지 않는다. outbox JSON 파일은 QoS 1 publish ack가
+완료된 뒤에만 삭제하며, publish 실패·ack timeout·reconnect 실패 시 파일을 유지하고 다음 loop에서
+재시도한다. SIGTERM/SIGINT를 받으면 graceful MQTT disconnect를 시도한다.
 
 필수 환경변수:
 
@@ -145,6 +148,15 @@ AEGIS_PUBLISHER_BACKOFF_SECONDS=5
 AEGIS_PUBLISHER_MAX_BACKOFF_SECONDS=60
 ```
 
+MQTT client ID는 IoT Thing 이름과 같아야 AWS IoT Fleet Indexing connectivity가 공장별 연결
+상태를 정확히 보여준다.
+
+| Factory | Thing name / MQTT client ID |
+|---|---|
+| `factory-a` | `AEGIS-IoTThing-factory-a` |
+| `factory-b` | `AEGIS-IoTThing-factory-b` |
+| `factory-c` | `AEGIS-IoTThing-factory-c` |
+
 ---
 
 ## 배포
@@ -163,3 +175,4 @@ Factory B/C에서는 publisher Pod가 dummy generator와 같은 worker node에 �
 > - [Factory-A Log Adapter](component-factory-a-log-adapter)
 > - [Dummy Sensor](component-dummy-sensor)
 > - [IoT 데이터 계약](architecture-iot-data-contract)
+> - [IoT Fleet 연결성](operations-iot-fleet-connectivity)

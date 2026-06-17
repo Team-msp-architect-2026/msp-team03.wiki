@@ -35,9 +35,9 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | 범위 | 상태 |
 | --- | --- |
 | 기존 Factory A Safe-Edge failover/failback | 배포 검증 완료 이력 있음 |
-| Hub build/destroy와 Admin UI | `MERGE_TODO.md` Phase 7에서 실행·복구 기록 있음 |
+| Hub build/destroy와 Admin UI | `SESSION_STATE.md`와 운영 runbook 기준 실행·복구 기록 있음 |
 | Data pipeline 원본 흐름 | 원본 기준 IoT -> S3/DynamoDB 검증 이력 있음 |
-| Reporting | 원본 기준 Bedrock/S3 산출물 검증 이력 있음 |
+| Reporting | factory-b 수동 Step Functions 실행과 Bedrock/S3 산출물 검증 이력 있음. factory-a/c와 통합본 smoke는 별도 |
 | Dashboard VPC | 원본 기준 Backend/Web/Cloud Infra/RBAC/report 조회 운영 배포 이력 있음 |
 | 통합본 전체 smoke | 아직 미실행 |
 

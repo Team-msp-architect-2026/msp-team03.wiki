@@ -86,7 +86,7 @@ S3 object는 장기 보존/감사/보고서 근거다. Dashboard current state�
 | PK | SK | TTL | 생성 주체 | 조회 주체 | 용도 |
 | --- | --- | --- | --- | --- | --- |
 | `FACTORY#{factory_id}` | `LATEST` | 없음 | DataProcessor, DataProcessorRefresh1m | Dashboard API/Web, cloud infra collector | factory별 현재 상태 |
-| `FACTORY#{factory_id}` | `HISTORY#STATE#{updated_at}` | 2시간 | DataProcessor, DataProcessorRefresh1m | Dashboard 1h history, GraphAggregator5m | raw-resolution 단기 상태 이력 |
+| `FACTORY#{factory_id}` | `HISTORY#STATE#{updated_at}` | 목표 2시간(마지막 문서화된 운영값 48시간) | DataProcessor, DataProcessorRefresh1m | Dashboard 1h history, GraphAggregator5m | raw-resolution 단기 상태 이력 |
 | `FACTORY#{factory_id}` | `GRAPH#5M#{bucket_start}` | 48시간 | GraphAggregator5m | Dashboard 6h/12h/24h chart | 5분 집계 read model |
 | `CLOUD#infra` | `LATEST` | 없음 | CloudInfraFastCollector, CloudInfraSlowCollector | Cloud infra Dashboard/API | cloud infra 현재 상태 |
 | `CLOUD#infra` | `HISTORY#FAST#{updated_at}` | 6시간 | CloudInfraFastCollector | Cloud infra Dashboard/API | 1분 fast cloud infra 이력 |

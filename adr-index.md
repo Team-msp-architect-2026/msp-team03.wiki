@@ -12,7 +12,7 @@
 
 ## Wiki에 개별 페이지가 있는 ADR
 
-평가·발표에서 비중이 큰 결정은 위키 개별 페이지로 정리했다.
+평가·발표에서 비중이 큰 결정은 위키 개별 페이지로 정리했다. 나머지 ADR은 개별 페이지를 만들지 않고 이 인덱스에서 추적한다.
 
 | Wiki 페이지 | 주제 | 상태 |
 | --- | --- | --- |
@@ -33,6 +33,7 @@
 | [Dashboard RBAC](adr-dashboard-rbac) | 0031 (역할·공장 접근 제어) | accepted |
 | [Edge AI: YOLOv8n](adr-yolov8n-edge-ai) | 0024 (Edge, OpenCV ML→YOLOv8n) | accepted |
 | [IoT Fleet: Persistent MQTT](adr-persistent-mqtt) | 0032 (상시 MQTT 연결성) | accepted |
+| [시스템 아키텍처](architecture-system) | 0035 (아키텍처 overview 다이어그램 최종화) | accepted |
 
 ## 전체 결정 목록
 

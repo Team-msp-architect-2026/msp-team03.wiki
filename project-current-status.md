@@ -42,7 +42,7 @@ end-to-end smoke test는 실환경 기준 별도 검증 대기
 | IoT Rule | 구현 완료 | factory별 topic을 S3 `raw/`와 DataProcessor Lambda로 연결 |
 | DataProcessor | 구현 완료 및 테스트 통과 | canonical JSON 정규화, Risk 계산, DynamoDB/S3 processed 저장 |
 | DynamoDB key model | 구현 완료 | `FACTORY#.../LATEST`, `HISTORY#STATE#...`, `GRAPH#5M#...`, `CLOUD#infra`, `ALERT#...` 사용 |
-| TTL | 구현 완료 | `GRAPH#5M` 48h, `HISTORY#STATE` 2h, `LATEST` TTL 없음 |
+| TTL | 구현 완료 | `GRAPH#5M` 48h, `HISTORY#STATE` 목표 2h(마지막 문서화된 운영값 48h), `LATEST` TTL 없음 |
 | DataProcessorRefresh1m | 구현 완료 | 입력이 끊긴 factory의 `LATEST`, `HISTORY#STATE`, S3 `state_snapshot` 갱신 |
 | GraphAggregator5m | 구현 완료 및 테스트 통과 | `HISTORY#STATE`를 5분 단위로 집계해 `GRAPH#5M`과 S3 `processed_agg/` 저장 |
 | RiskAlertDispatcher | 구현 완료 및 테스트 통과 | S3 processed snapshot 기반 alert, DynamoDB dedupe/cooldown, Slack routing |
@@ -67,7 +67,7 @@ end-to-end smoke test는 실환경 기준 별도 검증 대기
 | Lambda 수 | 구현 완료 | 7개: PrepareReportWindow, AggregateFactoryHour, MergeFactoryDaily, GenerateFactoryReport, AggregateCloudInfraHour, MergeCloudInfraDaily, GenerateCloudInfraReport |
 | Bedrock 모델 | 구현 완료 | 코드와 Terraform 기본값은 `anthropic.claude-3-sonnet-20240229-v1:0`. 실제 배포값은 환경 변수로 구분 필요 |
 | 출력 | 구현 완료 | S3 `reports/daily/`에 일일 보고서 저장. Dashboard에서 조회 및 DOCX 내보내기 |
-| 배포 검증 | 배포 검증 완료 이력 있음 | 과거 운영 문서에 Bedrock 실호출, Step Functions 수동 실행, S3 산출물 검증 기록 있음 |
+| 배포 검증 | 배포 검증 완료 이력 있음(범위 제한) | 과거 운영 문서에 factory-b Bedrock 실호출, Step Functions 수동 실행, S3 산출물 검증 기록 있음. factory-a/c와 통합본 전체 target 실행은 별도 |
 
 ## Cloud Infra, Alert, Snapshot
 

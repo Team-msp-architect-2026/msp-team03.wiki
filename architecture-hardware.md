@@ -127,7 +127,7 @@ Dashboard는 K3s/EKS가 아니라 Data / Dashboard VPC의 ECS Fargate Backend가
 | Private data subnet | RDS PostgreSQL |
 | NAT | 단일 NAT Gateway, 첫 번째 public subnet에 배치 |
 | Backend | ECS Fargate, 1 vCPU / 2 GiB 기준, desired/min 2 |
-| Web | S3 SPA + CloudFront + WAF |
+| Web | S3 SPA + CloudFront (+ WAF/IP 제한은 선택·계획 구성) |
 | Auth | Cognito Hosted UI |
 
 대표 이미지의 Data / Dashboard VPC CIDR은 논리 예시이며, 현재 Terraform 기본값은 `10.20.0.0/16`이다. 운영 기준은 Hub의 Control / Management VPC `10.0.0.0/16`과 겹치지 않는 별도 CIDR을 사용한다는 점이다.
@@ -147,7 +147,7 @@ Data / Dashboard VPC는 DynamoDB Gateway endpoint와 S3 Gateway endpoint를 사�
 | DynamoDB | LATEST, HISTORY#STATE, GRAPH#5M, CLOUD#infra read model |
 | S3 data bucket | raw, processed, processed_agg, reports |
 | Cognito | Hosted UI, JWT 발급, Admin API |
-| CloudFront + WAF | Dashboard SPA 전역 배포와 보호 |
+| CloudFront (+ WAF/IP 제한) | Dashboard SPA 전역 배포와 선택적 보호 |
 | Bedrock | 일간 report generator의 선택적 요약 모델 |
 
 ---
@@ -157,7 +157,7 @@ Data / Dashboard VPC는 DynamoDB Gateway endpoint와 S3 Gateway endpoint를 사�
 | 상태 | 구성 |
 | --- | --- |
 | Active | factory-a 3-node K3s, factory-b/c VM Spoke, Hub EKS, Data / Dashboard ECS Fargate, RDS PostgreSQL Single-AZ, Redis single node, VPC별 단일 NAT |
-| Optional | Admin UI ALB, Bedrock report generator 확장, RDS Multi-AZ, Redis HA |
+| Optional / On-demand | Admin UI ALB, Bedrock report generator on-demand stack, WAF/IP 제한, RDS Multi-AZ, Redis HA |
 | Retired / 과거 이력 | AMP, Hub Prometheus Agent, Hub risk-normalizer 파드 |
 
 ---

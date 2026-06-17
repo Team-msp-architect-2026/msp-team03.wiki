@@ -115,14 +115,14 @@ Dashboard는 CloudFront/S3 SPA와 ALB/ECS Fargate Backend로 구성된다. 인�
 | 기술 | 상태 | 현재 역할 | 기준 |
 | --- | --- | --- | --- |
 | EventBridge Scheduler | active | 매일 00:30 KST 기준 report workflow 시작 | UTC cron `30 15 * * ? *` |
-| Step Functions | active | factory/cloud_infra report orchestration | target별 Map 처리 |
-| Reporting Lambdas 7개 | active | window 준비, 시간별 집계, 일별 병합, Bedrock 생성 | `infra/reporting/locals.tf` |
+| Step Functions | active/on-demand | factory/cloud_infra report orchestration | target별 Map 처리, 비용 절감 시 stack destroy 가능 |
+| Reporting Lambdas 7개 | active/on-demand | window 준비, 시간별 집계, 일별 병합, Bedrock 생성 | `infra/reporting/locals.tf`; 운영 검증 이력은 factory-b 수동 실행 중심 |
 | Bedrock Claude 3 Sonnet | active (default) | report 초안 생성 | 기본 model ID `anthropic.claude-3-sonnet-20240229-v1:0` |
 | S3 `reports/daily/` | active | Markdown/metadata/context/report 산출물 저장 | Dashboard 조회 및 DOCX export 입력 |
 | DOCX export | active | Dashboard에서 보고서 다운로드 | `docx` frontend dependency |
 | 단일 report generator Lambda | retired | 초기 단순 구조 표현 | 현재는 Step Functions + 7 Lambda |
 
-Daily Report는 Dashboard 기능이 아니라 EventBridge → Step Functions → 7개 Lambda로 구성된 독립 batch pipeline이다. KST 00:30에 시작해 전날의 factory/cloud-infra 데이터를 수집·집계하고 Bedrock으로 report 초안을 생성한다. Dashboard reports API는 생성이 아니라 S3에서 결과를 읽어 제공하는 역할이다.
+Daily Report는 Dashboard 기능이 아니라 EventBridge → Step Functions → 7개 Lambda로 구성된 독립 batch pipeline이다. KST 00:30에 시작해 전날의 factory/cloud-infra 데이터를 수집·집계하고 Bedrock으로 report 초안을 생성한다. Dashboard reports API는 생성이 아니라 S3에서 결과를 읽어 제공하는 역할이다. 마지막 문서화된 운영 검증은 `factory-b` 수동 실행과 S3 산출물 확인이며, 전체 target scheduler smoke는 별도 확인 대상이다.
 
 ---
 

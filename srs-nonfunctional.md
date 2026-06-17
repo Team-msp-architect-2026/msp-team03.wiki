@@ -36,7 +36,7 @@
 | --- | --- | --- | --- |
 | NFR-AVL-01 | 사용자 진입점 가용성 | CloudFront, ALB, ECS Service 상태를 모니터링한다. 데모·MVP 기준 월간 가용성 99% 이상을 목표로 한다. | CloudFront, ALB, ECS Service |
 | NFR-AVL-02 | Spoke Failover / RTO | 운영형 Spoke를 다중 노드 K3s로 구성해 단일 노드 장애 시 대체 노드에서 서비스가 계속 실행되고 회복 후 Failback. 클라우드 진입점은 IaC 재배포로 복구하며, 정량 RTO는 후속 DR 정의 대상 | K3s, ArgoCD |
-| NFR-AVL-03 | 데이터 백업/복구 (RPO) | S3 raw·processed·reports는 Versioning + Lifecycle (raw 1년·processed 1년·reports 1년), RDS는 자동 백업 및 시점 복구(PITR) 기능을 적용하여 최대 5분 이내 시점으로 데이터를 복구(RPO ≤ 5분)할 수 있도록 구성 | S3 Versioning, RDS Backup |
+| NFR-AVL-03 | 데이터 백업/복구 (RPO) | S3 raw·processed·reports는 Versioning + Lifecycle 대상으로 관리하고, RDS는 자동 백업 및 시점 복구(PITR) 기능을 적용하여 최대 5분 이내 시점으로 데이터를 복구(RPO ≤ 5분)할 수 있도록 구성 | S3 Versioning, RDS Backup |
 
 구현 상세: [Failover & 복구](scenario-failover-recovery) · [데이터 생명주기](architecture-data-lifecycle)
 
@@ -48,7 +48,7 @@
 | --- | --- | --- | --- |
 | NFR-CON-01 | 클라우드 제약 | AWS 단일 클라우드만 사용하며 멀티 클라우드는 본 사업 범위 외 | 사업 합의 |
 | NFR-CON-02 | 지역(Region) 제한 | 기본 운영 리전은 ap-south-1. CloudFront/ACM은 us-east-1 예외. 허용되지 않은 리전 접근은 IAM 정책으로 차단 | AWS IAM 정책 |
-| NFR-CON-03 | 명명 규칙 | AEGIS-[resource]-[feature]-[zone] 명명 규칙을 모든 AWS 리소스에 적용 | Terraform 변수, Tag 정책 |
+| NFR-CON-03 | 명명 규칙 | 공통 AEGIS 명명 규칙을 따르되, Data/Dashboard VPC는 `KJW-AEGIS-Data-*` / `kjw-aegis-data-*` 계열처럼 영역별 prefix 규칙을 적용 | Terraform 변수, Tag 정책 |
 | NFR-CON-04 | 워크스트림 분리 | 본 사업 범위는 1번 Data/Dashboard VPC(워크스트림 B). 워크스트림 A(Control/Management) 자산은 명시적 지시 없이는 수정·삭제 금지. 합류 지점(IoT Core Rule, S3, ECR, DynamoDB, GitHub) 변경은 ADR로 남김 | ADR 문서 |
 | NFR-CON-05 | LLM 모델 정책 | 일간 보고서는 발주처 계정에서 사용 가능한 Bedrock 기반 모델을 우선 사용하고, 대체 모델 사용 시 ADR로 근거 남김 | Bedrock, ADR |
 | NFR-CON-06 | 데이터 보관 위치 | 별도 합의가 없으면 수집·처리 데이터는 프로젝트 AWS 계정 내 관리형 저장소에 보관 | AWS Account 경계 |

@@ -15,7 +15,8 @@ terraform -chdir=infra/data-pipeline init
 terraform -chdir=infra/data-pipeline state list
 ```
 
-현재 통합 감사에서는 이 세 root가 로컬 state를 사용하고 Hub가 Foundation 로컬 state를 읽는 것으로 확인됐다. backend migration, 빈 state, 접근 실패, 예상하지 않은 drift가 있으면 중단한다.
+현재 통합 기준 이 root들은 S3 backend를 사용하며 root별 key로 state를 분리한다. 빈 state, 접근 실패,
+예상하지 않은 drift, remote state output 불일치가 있으면 새 환경으로 가정하지 말고 중단한다.
 
 ## Hub-only 중지
 
@@ -130,5 +131,8 @@ aws logs tail /aws/lambda/AEGIS-Lambda-CloudInfraSlowCollector --since 10m
 - data-pipeline과 reporting
 - Dashboard permanent/DNS
 - S3 raw/processed/processed_agg/reports/image objects
+
+Hub-only 재시작 중에도 Spoke publisher Pod와 data-pipeline이 유지되면 AWS IoT 연결과 데이터 적재는
+계속될 수 있다. 연결 상태 확인 기준은 [IoT Fleet 연결성](operations-iot-fleet-connectivity)을 따른다.
 
 관련 문서: [통합 Build/Destroy](operations-integrated-build-destroy), [AWS Hub 트러블슈팅](troubleshooting-aws-hub)

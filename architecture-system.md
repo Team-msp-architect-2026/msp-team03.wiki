@@ -1,6 +1,7 @@
 # 시스템 아키텍처
 
-> 대표 이미지(`architecture.png`)와 현재 Terraform/운영 기준으로 Aegis-Pi 전체 시스템을 Factory Spoke, AWS managed/global services, Control / Management VPC, Data / Dashboard VPC로 나누어 설명한다.
+> ADR 0035에서 확정한 대표 다이어그램(`agiespi_architecture_overview_final1.drawio`,
+> `agiespi_architecture_overview_final3.drawio.png`)과 현재 Terraform/운영 기준으로 Aegis-Pi 전체 시스템을 Factory Spoke, AWS managed/global services, Control / Management VPC, Data / Dashboard VPC로 나누어 설명한다.
 
 ---
 
@@ -17,7 +18,7 @@ Factory Spokes
 AWS managed / global services
   - Cognito Hosted UI / Admin API
   - Route 53 DNS
-  - CloudFront + WAF
+  - CloudFront (+ WAF/IP 제한은 선택·계획 구성)
   - S3 SPA dashboard-web
   - AWS IoT Core MQTT / Rules
   - DynamoDB LATEST / HISTORY / GRAPH / CloudInfra Streams
@@ -135,7 +136,7 @@ S3 raw는 원본 보존, 재처리, 감사, 보고서 입력으로 사용한다.
 ```text
 Browser
   -> Route 53
-  -> CloudFront + WAF
+  -> CloudFront (+ optional/planned WAF)
   -> S3 SPA dashboard-web
   -> Cognito Hosted UI
   -> ALB HTTPS api.<도메인>
@@ -152,7 +153,7 @@ Backend는 Cognito JWT를 앱 레벨에서 검증한다. 사용자와 공장 권
 | 상태 | 구성 |
 | --- | --- |
 | Active | Factory A K3s, Factory B/C VM Spoke, IoT Core, Lambda data processor, DynamoDB read model, S3 raw/processed/reports, Data / Dashboard VPC, ECS Fargate Backend, RDS PostgreSQL, Redis, Cognito, CloudFront, Hub EKS, ArgoCD, Tailscale Operator, Grafana, AWS Load Balancer Controller |
-| Optional | Admin UI ALB, Tailscale 기반 ArgoCD/Grafana UI Service, Bedrock report generator 확장, WAF/IP 제한 강화 |
+| Optional / On-demand | Admin UI ALB, Tailscale 기반 ArgoCD/Grafana UI Service, Bedrock report generator on-demand stack, WAF/IP 제한 강화 |
 | Retired / 과거 이력 | AMP, Hub Prometheus Agent, Hub risk-normalizer 파드 기반 Risk 계산 |
 
 ---

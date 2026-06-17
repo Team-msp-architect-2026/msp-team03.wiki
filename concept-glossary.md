@@ -24,7 +24,7 @@
 | canonical JSON | Edge가 원천 상태를 표준 형식으로 변환한 이벤트. IoT Core로 송신 |
 | read model | 조회용으로 가공된 저장 형태(DynamoDB LATEST/HISTORY/GRAPH·S3 processed). Dashboard는 원본이 아니라 read model을 우선 조회 |
 | LATEST | DynamoDB `pk=FACTORY#{id}, sk=LATEST`. factory별 최신 전체 상태 1건(TTL 없음) |
-| HISTORY#STATE | LATEST snapshot 단기 이력(TTL 2h). 1h 정밀 차트용 |
+| HISTORY#STATE | LATEST snapshot 단기 이력(목표 TTL 2h, 마지막 문서화된 운영값 48h). 1h 정밀 차트용 |
 | GRAPH#5M | 5분 단위 avg/min/max 집계(TTL 48h). 6h/12h/24h 그래프용. [DynamoDB Key Model](adr-dynamodb-key-model) · [Multi-resolution History](adr-multi-resolution-history) |
 | CLOUD#infra | Cloud Infra 상태 read model(`LATEST`/`HISTORY#FAST`/`HISTORY#SLOW`) |
 | ALERT# / OBSERVATION# | Slack alert 전송 제어 상태(dedupe·cooldown·confirmation). 7일 TTL, 사고 이력 아님 |

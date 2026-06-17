@@ -130,7 +130,9 @@ S3 processed/{factory_id}/state_snapshot/
 
 `LATEST`는 공장별 현재 상태 1건이며, Dashboard 현재 카드의 1차 read model이다. `HISTORY#STATE`는 `LATEST`를 복사한 short-term snapshot이고 GraphAggregator5m의 입력이다.
 
-현재 코드 fallback과 Terraform `dynamodb_history_ttl_hours` 기본값은 2시간이다. 운영 환경에서 다른 값을 주입하면 `HISTORY_TTL_HOURS`가 우선한다.
+`HISTORY#STATE`의 목표 TTL은 ADR 0025 기준 2시간이지만, 마지막으로 문서화된 운영 환경값은
+48시간이다. 2시간 정책을 실제 적용하려면 data-pipeline에 `HISTORY_TTL_HOURS=2`를 주입해
+재배포하고 기존 item이 자연 만료될 시간을 둬야 한다. `GRAPH#5M` TTL은 48시간 기준을 유지한다.
 
 ---
 

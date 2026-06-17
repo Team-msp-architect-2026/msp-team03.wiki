@@ -28,7 +28,7 @@ Dashboard와 alert/report pipeline은 원본 S3 object를 매번 대량 조회�
 | --- | --- | --- | --- | --- |
 | 원본 | S3 `raw/` | source payload 그대로 | 90일 후 Glacier IR | 감사, 재처리 |
 | 현재 | DynamoDB `LATEST` | factory/cloud별 1건 | TTL 없음 | Dashboard current state |
-| 단기 raw-resolution | DynamoDB `HISTORY#STATE` | 메시지/refresh snapshot 단위 | 2시간 | 1h chart, graph input |
+| 단기 raw-resolution | DynamoDB `HISTORY#STATE` | 메시지/refresh snapshot 단위 | 목표 2시간, 마지막 문서화된 운영값 48시간 | 1h chart, graph input |
 | 단기 집계 | DynamoDB `GRAPH#5M` | 5분 bucket | 48시간 | 6h/12h/24h chart |
 | cloud 현재 | DynamoDB `CLOUD#infra/LATEST` | fast/slow 현재 상태 | TTL 없음 | Cloud infra dashboard |
 | cloud history | DynamoDB `HISTORY#FAST`, `HISTORY#SLOW` | 1분 / 5분 snapshot | 6시간 / 24시간 | cloud infra 최근 추이 |
@@ -84,10 +84,10 @@ sk = LATEST
 ```text
 pk = FACTORY#{factory_id}
 sk = HISTORY#STATE#{updated_at}
-ttl = now + 2h
+ttl = now + HISTORY_TTL_HOURS
 ```
 
-`LATEST`와 같은 구조의 snapshot이다. TTL은 DynamoDB hot store 비용과 query 폭증을 줄이기 위한 정책이다. 장기 보존은 S3 `processed/{factory_id}/state_snapshot/`이 담당한다.
+`LATEST`와 같은 구조의 snapshot이다. TTL은 DynamoDB hot store 비용과 query 폭증을 줄이기 위한 정책이다. ADR 목표는 2시간이지만 마지막 문서화된 운영값은 48시간이며, 2시간 적용은 data-pipeline 환경변수 재배포가 필요하다. 장기 보존은 S3 `processed/{factory_id}/state_snapshot/`이 담당한다.
 
 ### GRAPH#5M
 

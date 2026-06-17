@@ -41,7 +41,7 @@ Authorization: Bearer <Cognito Access Token>
 | Method | Path | 인증 | 동작 | 백엔드 조회 |
 | --- | --- | --- | --- | --- |
 | GET | `/healthz` | 없음 | liveness | `{"status":"ok"}` |
-| GET | `/readyz` | 없음 | readiness (RDS metadata 준비 점검) | RDS |
+| GET | `/readyz` | 없음 | readiness (DynamoDB, Redis, RDS metadata 의존성 점검) | DDB + Redis + RDS |
 | GET | `/factories` | Cognito JWT | 공장 목록 + latest 요약 | DDB Query (`pk=FACTORY#*, sk=LATEST`) |
 | GET | `/factories/{factory_id}` | Cognito JWT | 단일 공장 latest 전체 | DDB GetItem |
 | GET | `/factories/{factory_id}/history?window=…[&limit=N][&since=<iso>]` | Cognito JWT | 시계열 조회 (아래 window 분기) | DDB Query |

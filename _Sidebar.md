@@ -1,6 +1,6 @@
 # Aegis-Pi Wiki
 
-[홈](Home) · 전체 문서 목록은 홈의 [문서 탐색](Home) 표 참조
+[홈](Home) · 대표 문서 목록은 홈의 [문서 탐색](Home) 표 참조
 
 ## 시작하기
 
@@ -72,6 +72,8 @@
 * [Daily Report 운영](operations-daily-report)
 * [Alerting 운영](operations-alerting)
 * [Image Snapshot 운영](operations-image-snapshot)
+* [IoT Fleet 연결성](operations-iot-fleet-connectivity)
+* [Factory-A AI 지연시간](operations-factory-a-ai-latency)
 * [Factory B/C 테스트베드](operations-factory-bc-testbed)
 * [Dummy Generator 백테스트](operations-dummy-generator-backtest)
 * [Hub 재시작](operations-hub-rebuild)

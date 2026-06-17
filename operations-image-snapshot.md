@@ -19,6 +19,16 @@ data processor:       AEGIS-Lambda-DataProcessor
 
 이미지 binary는 presigned PUT으로 S3 `image_snapshot/`에 직접 들어간다. IoT Core에는 `image_snapshot` metadata JSON만 전송된다.
 
+현재 배포 이미지 기준:
+
+```text
+edge-iot-publisher: <account-id>.dkr.ecr.ap-south-1.amazonaws.com/aegis/edge-iot-publisher:sha-36eae8c
+snapshot-uploader: <account-id>.dkr.ecr.ap-south-1.amazonaws.com/aegis/snapshot-uploader:sha-6d30ef2
+```
+
+`edge-iot-publisher`는 persistent MQTT 연결과 QoS 1 ack 기준으로 동작한다. AWS IoT Fleet
+Indexing connectivity와 client ID 기준은 [IoT Fleet 연결성](operations-iot-fleet-connectivity)을 따른다.
+
 ---
 
 ## Presigner Secret
@@ -236,6 +246,22 @@ aws dynamodb get-item \
 
 `latest_image_snapshot.s3_key`, `source_timestamp`, `event_type`, `sha256`, `message_id`가 processed metadata와 연결되는지 확인한다.
 
+## Dashboard 조회 경로
+
+Dashboard Web의 `/image-snapshots` 화면과 Backend `/image-snapshots/range`,
+`/image-snapshots` API는 S3 `image_snapshot/factory_id=.../` 객체를 list하고 presigned GET URL을
+발급한다. 이 경로는 System 권한 사용자에게만 노출되며, 비인증 호출은 `401`이어야 한다.
+
+Backend ECS task role에는 다음 범위가 필요하다.
+
+```text
+s3:ListBucket on image_snapshot/*
+s3:GetObject on image_snapshot/*
+```
+
+운영 배포 이력상 API와 화면은 구현되어 있으나, 실제 저장된 이미지 데이터에 대한 수기 확인은 별도
+검증 항목으로 남긴다.
+
 ---
 
 ## Backlog와 State File
@@ -313,3 +339,4 @@ Shared bearer token은 MVP 보강책일 뿐이다. 장기적으로 API Gateway a
 > - [로컬 스토리지](architecture-local-storage)
 > - [Edge IoT Publisher](component-edge-iot-publisher)
 > - [Lambda Data Processor](component-data-processor)
+> - [IoT Fleet 연결성](operations-iot-fleet-connectivity)

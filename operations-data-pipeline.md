@@ -2,6 +2,13 @@
 
 > IoT Rule, DataProcessor, refresh, graph aggregation, cloud collectors, alert dispatcher, SnapshotPresigner를 `infra/data-pipeline` 한 root에서 운영한다. S3와 DynamoDB 자체는 Foundation 소유다.
 
+## Runtime Config 한계
+
+`configs/runtime/runtime-config.yaml`에는 weight, threshold, factory override 초안이 있지만 현재
+Lambda DataProcessor의 Risk 계산에는 연결되어 있지 않다. 운영자가 이 YAML 값을 바꿔도
+Safety Score 임계값과 가중치가 즉시 바뀌지 않는다. Risk 정책 변경은 DataProcessor 코드/환경변수
+연결이 구현된 뒤 별도 배포와 검증으로 다룬다.
+
 ## 실행 전 조건
 
 - Foundation S3 `aegis-bucket-data`와 DynamoDB `AEGIS-DynamoDB-FactoryStatus` 존재

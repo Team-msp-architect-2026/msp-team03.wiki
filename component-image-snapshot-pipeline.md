@@ -150,7 +150,7 @@ S3 PUT 성공 후 uploader가 canonical envelope를 outbox에 atomic write한다
 }
 ```
 
-`edge-iot-publisher`가 publish 직전에 `published_at`과 `data_plane_instance_id`를 갱신하고 다음 topic으로 QoS 0 publish한다.
+`edge-iot-publisher`가 publish 직전에 `published_at`과 `data_plane_instance_id`를 갱신하고 다음 topic으로 QoS 1 publish ack 완료 후 outbox metadata를 삭제한다.
 
 ```text
 aegis/factory-a/image_snapshot

@@ -24,10 +24,13 @@ LLM이 만든 문장은 장애 원인이나 운영 판단의 정본이 아니다
 `report-context.json`을 근거로 작성되는 **운영자 검토용 초안**이며, 원본 관측값과
 집계 결과가 운영 근거다.
 
-## 현재 구성
+## 현재 구성과 검증 범위
 
 Terraform `local.lambda_functions`와 Step Functions 정의 기준 Lambda는 총 7개다.
 초기 Factory 전용 설계의 4개에서 Cloud Infra 전용 3개가 추가되었다.
+
+운영 검증 문서는 2026-05-28 `factory-b` 수동 실행 성공과 S3 산출물 확인을 기준으로 한다.
+`factory-a/c`와 Cloud Infra branch, 통합본 기준 전체 scheduler smoke는 별도 검증 대상으로 둔다.
 
 | Lambda | 대상 | 역할 |
 | --- | --- | --- |
@@ -239,4 +242,3 @@ Factory 보고서는 factory 접근 권한, `cloud-infra` 보고서는 system vi
 - [클라우드 스토리지](architecture-cloud-storage)
 - [Dashboard Backend](component-dashboard-backend)
 - [Dashboard Web](component-dashboard-web)
-

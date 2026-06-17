@@ -17,7 +17,7 @@
 
 | 계층 | sort key | TTL | 역할 |
 | --- | --- | ---: | --- |
-| history_raw | `HISTORY#STATE#*` | 2h (기존 48h → 단축) | 1h 실시간 정밀 차트 |
+| history_raw | `HISTORY#STATE#*` | 목표 2h (마지막 문서화된 운영값 48h) | 1h 실시간 정밀 차트 |
 | history_bucket | `GRAPH#5M#*` | 48h | 5분 avg/min/max 집계, 6h/12h/24h 그래프 |
 
 Dashboard Backend는 조회 window에 따라 분기한다 — `1h`는 `HISTORY#STATE#`(원시), `6h/12h/24h`는

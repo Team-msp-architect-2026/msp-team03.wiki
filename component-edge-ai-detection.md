@@ -64,10 +64,12 @@ capture → cvtColor → fire_model(imgsz=320) → pose_model(imgsz=320)
 | fire 추론 (median) | 96.3ms |
 | pose 추론 (median) | 102.0ms |
 | two-model 추론 합계 (median) | 약 198ms |
-| active loop 평균 (sleep 포함 주기 ~1.2s) | 약 228ms |
+| active loop 평균 | 약 228ms |
+| 전체 loop 주기 (sleep 포함) | 평균 약 1.228s, p95 약 1.261s |
 
-두 YOLO 모델 합계가 약 198ms로 현재 MVP의 1초대 감시 주기에 충분히 들어온다. 상세 기준은
-`docs/ops/33_factory_a_ai_latency_measurement.md`를 따른다.
+두 YOLO 모델 합계가 약 198ms로 현재 MVP의 1초대 감시 주기에 충분히 들어온다. active loop
+측정은 최근 loop에 이벤트가 없는 상태였으므로 snapshot write latency는 포함되지 않은 기준이다.
+상세 기준은 [Factory-A AI 지연시간](operations-factory-a-ai-latency)을 따른다.
 
 ## 출력 흐름
 
@@ -92,7 +94,7 @@ AI 추론 결과
 | 디바이스 접근 | 카메라(`/dev/video0`)·마이크(`/dev/snd`)를 hostPath로 마운트, 디바이스 접근용 권한 필요 |
 | 장애 시 | 노드 NotReady 시 `toleration` 기반 eviction 후 대체 worker로 재스케줄링 |
 
-대표 아키텍처(상위 경로 `architecture.png`)의 Factory A K3s 영역에서 worker 노드의
+대표 아키텍처의 Factory A K3s 영역에서 worker 노드의
 `AI (pose/fire & Sound)`와 BME280·InfluxDB 구성으로 확인된다. 실제 failover 타임라인은
 [Failover & 복구](scenario-failover-recovery)를 따른다.
 

@@ -19,6 +19,7 @@
 | 3 | `docs/specs/` | 데이터/API 계약 |
 | 4 | `docs/changes/` | ADR와 결정 이력 |
 | 5 | `docs/planning/` | 설계 배경과 확장 계획 |
+| 6 | `docs/issues/SESSION_STATE.md`, `docs/issues/MASTER_CHECKLIST.md` | 현재 진행 상태와 마일스톤 추적 |
 | 7 | 기존 Wiki | 수정 대상 |
 
 `docs/`에 원본 저장소 기준 섹션이 함께 남은 문서는 통합 초안이다. Wiki 본문에는 그 표기를 그대로 옮기지 않고, 통합된 현재 상태로 재작성한다.
@@ -108,21 +109,25 @@ msp-team03.wiki/
 | `operations-dummy-generator-backtest.md` | 운영 | factory-b/c dummy generator risk coverage 검증 기록 |
 | `project-current-status.md` | 시작하기 | 현재 완료·검증·잔여 작업 |
 
-### 운영 회고 문서 (2026-06-14 추가, 1개)
+### 운영 회고/보강 문서 (2026-06-14 이후 추가, 3개)
 
 | 파일 | 위치 | 목적 |
 | --- | --- | --- |
 | `lessons-learned.md` | 참조 및 문제 해결 | 모범사례(Best Practices)와 실패사례(Failure Cases) 회고. 출처: `docs/ops/04_troubleshooting.md`, `docs/ops/09_failover_failback_test_results.md`, `docs/ops/10_edge_workload_placement.md` |
+| `operations-iot-fleet-connectivity.md` | 운영 | persistent MQTT 전환 이후 AWS IoT Fleet Indexing connectivity 확인 기준 |
+| `operations-factory-a-ai-latency.md` | 운영 | Factory A `safe-edge-integrated-ai` loop와 YOLO 추론 지연시간 기준 |
 
 ## 6. 이미지 관리
 
-대표 이미지는 `architecture.png`로 통일한다. Wiki에서 다른 철자나 임시 파일명을 만들지 않는다.
+대표 이미지는 ADR 0035에서 확정한 `agiespi_architecture_overview_final1.drawio`와
+`agiespi_architecture_overview_final3.drawio.png`를 원본 기준으로 삼는다. Wiki에 업로드한
+이미지는 같은 다이어그램에서 export한 파일이어야 하며, 임시 파일명을 새 기준으로 만들지 않는다.
 
 이미지를 갱신할 때는 다음을 확인한다.
 
 | 항목 | 기준 |
 | --- | --- |
-| DynamoDB TTL | `GRAPH#5M` 48h, `HISTORY#STATE` 2h, `LATEST` TTL 없음 |
+| DynamoDB TTL | `GRAPH#5M` 48h, `HISTORY#STATE` 목표 2h(마지막 문서화된 운영값 48h), `LATEST` TTL 없음 |
 | Reporting | Step Functions와 factory/cloud-infra Lambda 구조 |
 | VPC NAT | Hub와 Data/Dashboard 모두 현재 Terraform 기준 단일 NAT |
 | RDS | 단일 RDS 인스턴스, subnet group 2AZ, `multi_az=false` |
@@ -152,7 +157,7 @@ Wiki 수정 후 다음을 확인한다.
 | 신규 18개 포함 | `_Sidebar.md` 또는 이 문서의 신규 페이지 표에 모두 포함 |
 | 파일명 대소문자 | 계획서의 파일명과 정확히 일치 |
 | Home 구조 일관성 | `Home.md`의 문서 구조와 Sidebar 섹션이 충돌하지 않음 |
-| 현재 상태 모순 | `project-current-status.md`, `roadmap.md`, `MERGE_TODO.md` 표현 대조 |
+| 현재 상태 모순 | `project-current-status.md`, `roadmap.md`, `docs/issues/SESSION_STATE.md` 표현 대조 |
 | 계획/구현 구분 | 배포 검증이 없는 항목은 검증 대기 또는 계획으로 표시 |
 | 민감정보 | webhook URL, token 원문, certificate/private key, endpoint/IP 노출 여부 검색 |
 | Markdown 형식 | `git -C msp-team03.wiki diff --check` |
@@ -161,7 +166,7 @@ Wiki 수정 후 다음을 확인한다.
 
 | 세션 | 범위 |
 | --- | --- |
-| 01 | `architecture.png`, `Home.md`, `project-current-status.md` |
+| 01 | 대표 아키텍처 이미지, `Home.md`, `project-current-status.md` |
 | 02 | `_Sidebar.md`, `PLAN.md`, `project-overview.md`, `roadmap.md` |
 | 03 | 전체 시스템, control/data plane, hardware, Tailscale |
 | 04 | 데이터 생명주기, local/cloud storage, read models, S3 reference |

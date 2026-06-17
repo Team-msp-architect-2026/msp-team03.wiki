@@ -99,6 +99,10 @@ scripts/ops/check-spoke-publisher-safety.sh factory-b factory-c
 
 두 publisher가 동시에 동작하면 중복 publish 또는 MQTT client-id churn이 발생할 수 있다.
 
+AWS IoT Fleet Indexing의 `connected` 상태가 `false`인데 S3 raw 데이터가 들어오는 경우는
+short-lived publisher image, Thing name과 다른 MQTT client ID, legacy publisher 동시 실행을
+우선 확인한다. 상세 기준은 [IoT Fleet 연결성](operations-iot-fleet-connectivity)을 따른다.
+
 직접 확인:
 
 ```bash

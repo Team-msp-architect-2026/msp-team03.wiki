@@ -10,7 +10,10 @@
 4. plan 파일, tfstate, tfvars, 인증서, webhook, 비밀번호를 커밋하지 않는다.
 5. 영구 계층은 runtime wrapper로 삭제하지 않는다.
 
-현재 감사 기준 Foundation/Hub/data-pipeline/reporting은 로컬 state이며 migration 준비가 완료되지 않았다. 특히 Foundation S3 drift와 MFA 권한 문제를 해소하기 전에는 해당 root apply/destroy/backend migration을 금지한다.
+현재 통합 기준 Terraform state는 S3 backend로 통일하고 root별 key로 분리한다. 다만 apply/destroy 전에는
+항상 해당 root의 backend key, state list, 실제 AWS 리소스 소유권을 재확인한다. Terraform provider
+검증은 고정된 Terraform 환경에서 다시 확인해야 하며, state 접근 실패나 예상하지 않은 drift가 있으면
+중단한다.
 
 ## 계층과 보호 정책
 

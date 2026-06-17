@@ -162,20 +162,24 @@ AWS API timeout(408), read-after-write 일시 오류는 대부분 재실행으�
 
 ### 원인
 
-현재 감사 기준 `infra/foundation`, `infra/hub`, `infra/data-pipeline`, `infra/reporting`은 로컬 state를 사용한다. Hub의 `terraform_remote_state.foundation`도 기본적으로 `../foundation/terraform.tfstate`를 읽는다. Foundation만 먼저 S3 backend로 옮기면 Hub dependency가 끊어진다.
+현재 통합 기준 `infra/foundation`, `infra/hub`, `infra/data-pipeline`, `infra/reporting`은 S3 backend를
+사용하며 root별 key로 state를 분리한다. 증상이 발생하면 backend key, remote state output, state list,
+실제 AWS 리소스 소유권이 서로 일치하는지 먼저 확인한다.
 
 ### 해결 원칙
 
-backend migration은 apply/destroy와 별도 변경 작업으로 다룬다. 다음 조건이 모두 충족되기 전에는 `terraform init -migrate-state`를 실행하지 않는다.
+backend migration은 apply/destroy와 별도 변경 작업으로 다룬다. 이미 S3 backend가 적용된 root에서는
+임의로 `terraform init -migrate-state`를 반복하지 않는다. backend 변경이 필요한 경우 다음 조건이 모두
+충족된 뒤 별도 작업으로 수행한다.
 
 1. 유효한 AWS/MFA 인증으로 refresh-only plan 완료
 2. normal plan에 예상하지 않은 변경과 destroy 없음
 3. state backup 생성
 4. 대상 S3 bucket/key 소유권과 기존 객체 확인
-5. Foundation migration 후 Hub remote-state 설정 변경 계획 승인
+5. remote-state 설정 변경 계획 승인
 6. migration 후 state list와 plan `No changes` 검증
 
-Foundation 감사에서 S3 bucket drift 가능성과 MFA explicit deny가 확인됐으므로 해소 전 migration/apply/destroy를 중단한다.
+S3 bucket drift, MFA explicit deny, provider schema/handshake 오류가 확인되면 해소 전 migration/apply/destroy를 중단한다.
 
 ---
 
@@ -198,7 +202,7 @@ init 실패를 `-reconfigure`나 `.terraform` 삭제로 즉시 우회하지 않�
 - backend 접근 실패: bucket/region/key와 IAM 권한 확인
 - lock 충돌: 실제 실행 중인 Terraform이 없는지 확인 후 lock owner 조사
 - backend 설정 변경: migration 승인 없이는 `-migrate-state` 금지
-- local state가 예상되는 root: state 파일과 backup을 이동/삭제하지 않음
+- S3 backend root: bucket/region/key와 lock 상태를 확인하고 임의 migration을 반복하지 않음
 
 init 후에는 항상 `terraform state list`로 기대한 state를 읽었는지 확인한다.
 

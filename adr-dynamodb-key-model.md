@@ -32,7 +32,7 @@ pk = FACTORY#{factory_id}        (factory-a / factory-b / factory-c)
 | SK 패턴 | 생성 주체 | TTL | 용도 |
 | --- | --- | --- | --- |
 | `LATEST` | data processor | 없음 | factory별 최신 전체 상태 1건 |
-| `HISTORY#STATE#{updated_at}` | data processor | 있음 (2h) | LATEST snapshot 단기 이력 |
+| `HISTORY#STATE#{updated_at}` | data processor | 있음 (목표 2h, 마지막 문서화된 운영값 48h) | LATEST snapshot 단기 이력 |
 | `GRAPH#5M#{bucket_start}` | graph aggregator | 있음 (48h) | 5분 단위 avg/min/max 집계 |
 
 이 외에 Cloud Infra read model은 `pk=CLOUD#infra`(`LATEST`, `HISTORY#FAST#`, `HISTORY#SLOW#`),

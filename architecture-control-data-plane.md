@@ -88,7 +88,7 @@ Tailscale은 이 경로에 포함되지 않는다. MQTT는 AWS IoT Core 공개 A
 ```text
 Browser
   -> Route 53 DNS
-  -> CloudFront + WAF
+  -> CloudFront (+ WAF/IP 제한은 선택·계획 구성)
   -> S3 SPA dashboard-web
   -> Cognito Hosted UI
   -> ALB HTTPS api.<도메인>
