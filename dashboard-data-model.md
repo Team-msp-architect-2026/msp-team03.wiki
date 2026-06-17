@@ -38,10 +38,12 @@ factory_id              string
 environment_type        string
 factory_state           map
 infra_state             map
+latest_image_snapshot   map
 risk                    map
 pipeline_status         map
 dashboard               map
 updated_at              timestamp
+last_image_snapshot_at  timestamp
 schema_version          string
 ```
 
@@ -97,10 +99,11 @@ Dashboard Backend는 S3를 read-only로 사용한다.
 
 ```text
 processed/{factory_id}/{dataset}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{message_id}.json
+image_snapshot/{factory_id}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{object}
 reports/daily/yyyy=YYYY/mm=MM/dd=DD/{factory_id}/report.md
 ```
 
-현재 report API는 `reports/daily/` prefix를 list/get한다. S3 raw 원본은 Dashboard 카드의 직접 조회 모델이 아니다.
+현재 report API는 `reports/daily/` prefix를 list/get한다. image snapshot API는 S3 `image_snapshot/` 객체를 presigned GET으로 제공한다. S3 raw 원본은 Dashboard 카드의 직접 조회 모델이 아니다.
 
 ### RDS PostgreSQL Metadata
 
@@ -236,6 +239,17 @@ size_bytes
 
 `GET /reports/{report_date}/{factory_id}`는 `text/markdown` 본문을 반환한다. `factory_id=cloud-infra` report는 system view 권한으로 보호된다.
 
+### Image Snapshots
+
+Endpoints:
+
+```text
+GET /image-snapshots
+GET /image-snapshots/{factory_id}
+```
+
+이미지 binary는 IoT Core를 통과하지 않고 S3 `image_snapshot/`에 저장된다. Dashboard Backend는 metadata와 S3 object key를 기준으로 presigned GET URL을 발급해 화면에 전달한다. `LATEST.latest_image_snapshot`와 `last_image_snapshot_at`은 최신 증빙 표시와 채팅 evidence 보강에 사용된다.
+
 ### Auth/RBAC
 
 Endpoints:
@@ -289,6 +303,14 @@ DELETE /admin/users/{user_id}
 
 S3 Markdown report 목록과 본문을 표시한다. report 객체가 아직 생성되지 않았으면 목록은 비거나 상세는 404가 될 수 있다.
 
+### Image Snapshots 화면
+
+S3 `image_snapshot/` 목록과 presigned image URL을 사용한다. 화면은 공장, 시각, 탐지 유형을 기준으로 필터링하고, 객체가 없으면 빈 갤러리 상태를 표시한다.
+
+### AI Chat 화면
+
+`POST /chat/query` 응답의 `answer`, `intent`, `time_scope`, `evidence`, `image_ref`, `generator`, `model_tier`, `router`를 표시한다. 채팅은 DynamoDB/S3/RDS read model만 조회하며, 데이터 수정 API가 아니다.
+
 ---
 
 ## Staleness와 반영 지연
@@ -308,7 +330,7 @@ S3 Markdown report 목록과 본문을 표시한다. report 객체가 아직 생
 
 ## Superseded 모델
 
-초기 문서의 서버리스 Dashboard API와 `GET /api/factories/summary` 같은 `/api/*` 후보 경로는 현재 구현 기준으로 superseded다. 현재 Backend endpoint는 root prefix 없는 FastAPI 경로(`/factories`, `/cloud-infra`, `/reports`, `/auth/me`, `/admin/users`, `/ws/...`)다.
+초기 문서의 서버리스 Dashboard API와 `GET /api/factories/summary` 같은 `/api/*` 후보 경로는 현재 구현 기준으로 superseded다. 현재 Backend endpoint는 root prefix 없는 FastAPI 경로(`/factories`, `/cloud-infra`, `/reports`, `/image-snapshots`, `/chat/query`, `/auth/me`, `/admin/users`, `/ws/...`)다.
 
 factory-a 로컬 Grafana/InfluxDB 모델은 edge 현장 대시보드의 과거/로컬 모델로 남지만, Data/Dashboard VPC Backend의 source model은 DynamoDB/S3/RDS/Redis다.
 

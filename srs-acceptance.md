@@ -28,7 +28,7 @@ end-to-end 실환경 검증을 뜻한다. 근거는 [현재 구현 상태](proje
 | AC-1 | 완료 | 있음 (Admin UI/ALB/Route53/healthy target) | 대기 | 구현 완료 · 통합본 smoke 대기 |
 | AC-2 | 완료 (ADR 0031 RBAC 구현·배포) | 있음 | 대기 | 구현 완료 · 통합본 smoke 대기 |
 | AC-3 | 완료 | 원본 기준 IoT→S3/DynamoDB 이력 | 대기 (실환경 publish E2E) | 구현 완료 · 통합본 smoke 대기 |
-| AC-4 | 완료 | 원본 기준 Dashboard 운영 배포 이력 | 대기 (web 의존성 설치 후 재검증) | 구현 완료 · 통합본 smoke 대기 |
+| AC-4 | 완료 | 원본 기준 Dashboard 운영 배포 이력 | 대기 (Dashboard 기능별 실환경 smoke) | 구현 완료 · 통합본 smoke 대기 |
 | AC-5 | 완료 | 있음 (Step Functions 수동 실행, S3 산출물) | 대기 (통합본 Step Functions 실행) | 구현 완료 · 통합본 smoke 대기 |
 
 5개 AC 모두 구현은 완료됐고, 잔여는 이 저장소 기준 실환경 end-to-end smoke test다. 상세 잔여

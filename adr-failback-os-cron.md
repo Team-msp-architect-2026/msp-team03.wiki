@@ -9,7 +9,7 @@
 | 구현 근거 | master의 `/usr/local/sbin/safe-edge-failback.sh`와 OS cron |
 | 검증 근거 | `docs/ops/09_failover_failback_test_results.md`, failback log의 `SKIP` 및 worker2 복귀 확인 |
 
-> Wiki ADR 파일명은 유지한다. `0002` 충돌/통합 이력은 `docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. `0002` 충돌/통합 이력은 `docs/changes/README.md`와 파일명으로 식별한다.
 
 ---
 

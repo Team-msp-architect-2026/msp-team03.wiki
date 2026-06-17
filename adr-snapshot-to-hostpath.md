@@ -9,7 +9,7 @@
 | 구현 근거 | Factory A AI workload의 `/var/lib/safe-edge/snapshots` hostPath, `aegis-spoke` snapshot uploader template |
 | 검증 근거 | `docs/ops/09_failover_failback_test_results.md` test_07~09 |
 
-> Wiki ADR 파일명은 유지한다. `0001` 충돌/통합 이력은 `docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. `0001` 충돌/통합 이력은 `docs/changes/README.md`와 파일명으로 식별한다.
 
 ---
 

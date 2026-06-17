@@ -19,7 +19,9 @@ System
   클라우드 인프라   # can_view_system
   사용자 관리       # can_manage_users
 Workspace
+  AI 채팅
   일간 보고서
+  이미지 스냅샷
   로그아웃
 ```
 
@@ -127,6 +129,16 @@ PDF는 인쇄 dialog, Word는 실제 `.docx` 다운로드다. 보고서가 ready
 
 상태는 로딩, 보고서 없음, API 오류, 공장 미선택, 정상 본문을 구분한다.
 
+## AI Chat `/chat`
+
+하단 composer 중심의 대화형 화면이다. 공장 selector, 응답 모드 selector(자동/빠른 답변/정밀 분석), 추천 질문, Markdown 답변, Evidence 패널을 제공한다.
+
+질문은 `POST /chat/query`로 보내며 Backend가 intent, 시간 범위, 공장 범위를 해석한다. 데이터 조회 전 RBAC를 강제하고, 답변에는 확인값/추정/데이터 한계를 분리해 표시한다. 이미지 관련 질문은 `image_ref`의 presigned 이미지 목록을 함께 보여준다.
+
+## Image Snapshots `/image-snapshots`
+
+System 권한 사용자가 AI 이벤트 증빙 이미지를 확인하는 갤러리 화면이다. 공장, 탐지 유형, 시각 범위 기준으로 S3 `image_snapshot/` 객체를 조회하고 presigned URL로 이미지를 렌더링한다. 이미지 binary는 IoT Core가 아니라 S3 직접 업로드 경로를 사용한다.
+
 ## User Management `/admin/users`
 
 2열 작업 화면이다.
@@ -152,7 +164,9 @@ checkbox를 사용한다. 삭제는 확인 dialog 후 수행한다.
 | Infrastructure | `GET /factories/{id}` + history | `LATEST.infra_state` + `GRAPH#5M`/`HISTORY#STATE` | node table·`node_summary`, `workload_summary`/workloads status, `device_summary`, `pipeline_status`, 자원 차트(history) |
 | Timeline | `GET /factories/{id}/history?window=` | `≤1H`→`HISTORY#STATE` 원시, `>1H`→`GRAPH#5M` | risk level 변경·score 10점 이상 급락/회복 event, `top_cause_names`(집계 item은 원인 필드 없어 `top_causes 없음`) |
 | Cloud Infra `/cloud-infra` | cloud infra 조회 | `CLOUD#infra/LATEST`(fast/slow), `HISTORY#FAST/SLOW` | `status`(normal/warning/critical/unknown), `reasons[]`(근거 chip), `errors[]`(수집 실패), fast/slow 수집 age, 최근 1시간 흐름(HISTORY) |
-| Reports `/reports` | `GET /reports`, `GET /reports/{date}/{id}` | report DynamoDB / S3 report 객체 | 공장·날짜 selector, Markdown 본문, PDF/Word export(ready 상태일 때만) |
+| Reports `/reports` | `GET /reports`, `GET /reports/{date}/{id}` | S3 `reports/daily/` | 공장·날짜 selector, Markdown 본문, PDF/Word export(ready 상태일 때만) |
+| AI Chat `/chat` | `POST /chat/query` | DynamoDB/S3/RDS read model + Bedrock 설명 | 질문, intent/time/factory 해석, Evidence, `image_ref`, 답변 mode |
+| Image Snapshots `/image-snapshots` | `GET /image-snapshots*` | S3 `image_snapshot/` + `LATEST.latest_image_snapshot` | 이미지 metadata, 탐지 유형, presigned GET URL |
 
 > 핵심 규칙: `window=1h`는 원인(`top_cause_names`)이 있는 `HISTORY#STATE`를, 그보다 긴 구간은 원인 없는 `GRAPH#5M` 집계를 조회한다. `null`·미수신 값은 정상으로 해석하지 않고 `-`/미계산/수집 대기/미확인으로 표시한다.
 

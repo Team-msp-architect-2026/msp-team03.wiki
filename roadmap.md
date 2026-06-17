@@ -8,7 +8,7 @@
 
 Phase 8 통합이 완료됐다. Data Pipeline, Graph, Reporting, Dashboard,
 Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 테스트도 통과했다.
-남은 핵심은 통합본 의존성 설치 후 Dashboard 검증, Terraform provider validate 재실행,
+남은 핵심은 Terraform provider validate 재실행, state ownership 재확인,
 그리고 실제 AWS/K3s smoke test다.
 
 ## 완료된 범위
@@ -24,6 +24,7 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | Cloud Infra | Fast/Slow collectors, `CLOUD#infra`, Cloud Infra Dashboard read path |
 | Reporting | Step Functions, daily report Lambdas, Bedrock client, S3 reports, Dashboard report 조회 |
 | Dashboard | CloudFront/S3 SPA, Cognito, ALB/ECS FastAPI, RDS metadata, Redis/WebSocket |
+| AI Chat | `/chat` 자연어 QA, Bedrock Resolve/Explain, Evidence 패널, 보고서/이미지 증빙 조회 |
 | RBAC | RDS app user/factory/access/audit model, admin users flow, `can_view_system` |
 | Alerting | RiskAlertDispatcher, Slack routing, warning confirmation, cooldown/dedupe |
 | Snapshot | SnapshotPresigner, snapshot-uploader, S3 image upload, MQTT metadata |
@@ -40,20 +41,18 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | Dashboard VPC | 원본 기준 Backend/Web/Cloud Infra/RBAC/report 조회 운영 배포 이력 있음 |
 | 통합본 전체 smoke | 아직 미실행 |
 
-운영 배포 이력과 통합본 검증은 구분한다. 이 저장소 코드는 동일 기능을 담고 있지만,
-현재 환경에서 일부 의존성과 실환경 smoke test가 아직 남아 있다.
+운영 배포 이력과 통합본 검증은 구분한다. 이 저장소 코드는 동일 기능을 담고 있고,
+남은 작업은 Terraform/state 재확인과 실환경 smoke test다.
 
 ## 통합본 검증 잔여 사항
 
 | 우선순위 | 항목 | 이유 |
 | --- | --- | --- |
-| 1 | Dashboard backend 의존성 설치 후 `python -m pytest -q apps/dashboard-backend` | 현재 환경에서 `boto3` 미설치로 미완료 |
-| 2 | Dashboard web `npm ci`, lint/test/build | `node_modules/` 미설치로 미완료 |
-| 3 | Terraform validate 재실행 | provider plugin schema/handshake 로컬 문제 재확인 필요 |
-| 4 | Terraform state ownership 확인 | apply/import/destroy 전 필수 안전 조건 |
-| 5 | AWS/K3s smoke test | 실제 Dashboard/API/IoT/report/snapshot 동작 확인 |
-| 6 | Hub rebuild 이후 SlowCollector access binding 확인 | Hub-only rebuild 운영 안정성 검증 |
-| 7 | `tfplan.eks-access` 같은 임시 산출물 커밋 방지 | 운영 스크립트 실행 후 청소 필요 |
+| 1 | Terraform validate 재실행 | provider plugin schema/handshake 로컬 문제 재확인 필요 |
+| 2 | Terraform state ownership 확인 | apply/import/destroy 전 필수 안전 조건 |
+| 3 | AWS/K3s smoke test | 실제 Dashboard/API/IoT/report/snapshot 동작 확인 |
+| 4 | Hub rebuild 이후 SlowCollector access binding 확인 | Hub-only rebuild 운영 안정성 검증 |
+| 5 | `tfplan.eks-access` 같은 임시 산출물 커밋 방지 | 운영 스크립트 실행 후 청소 필요 |
 
 ## 후속 고도화
 
@@ -78,7 +77,7 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | M3 Delivery pipeline | 완료, 운영 검증과 workflow assumption 리뷰는 지속 |
 | M4 Data plane | 구현 완료, 원본 배포 검증 이력 있음, 통합본 smoke test만 남음 |
 | M5 Factory B/C testbed | 완료, dummy data는 테스트 데이터로 해석 |
-| M6 Risk Twin/Dashboard/Report | 구현 통합 완료, Dashboard 의존성 검증과 실환경 smoke test만 남음 |
+| M6 Risk Twin/Dashboard/Report | 구현 통합 완료, AI Chat 포함. 실환경 smoke test만 남음 |
 | M7 통합 검증 | Phase 8 로컬 검증 완료, 실환경 통합 smoke test만 남음 |
 
 ## 관련 문서

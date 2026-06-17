@@ -114,7 +114,29 @@ System 권한이 있는 사용자에게만 별도 `cloud-infra` selector가 표�
 Backend도 Cloud Infra 보고서 조회에 System 권한을 강제한다. 보고서가 없으면
 `404`를 일반 API 오류와 구분해 아직 생성되지 않은 상태로 안내한다.
 
-## 6. User Management
+## 6. AI Chat
+
+`/chat`은 로그인 사용자가 자연어로 공장 상태, 원인, 추이, 보고서, 증빙 이미지를 묻는 화면이다.
+
+1. 공장 selector에서 대상 공장을 고르거나 질문에서 식별되도록 둔다.
+2. 응답 모드(자동/빠른 답변/정밀 분석)를 고른다.
+3. 질문을 입력하면 Backend가 intent, 시간 범위, 공장을 해석한다.
+4. 데이터 조회 전 공장/System RBAC를 강제한다.
+5. 답변과 함께 확인된 값, 추정, 데이터 한계, 선택적 증빙 이미지를 확인한다.
+
+채팅은 read model 조회만 수행하며 관제 데이터를 수정하지 않는다. LLM이 선택한 공장도 Backend가 다시 권한 검사한다.
+
+## 7. Image Snapshots
+
+System 권한이 있으면 `/image-snapshots`에서 AI 이벤트 증빙 이미지를 조회한다.
+
+1. 공장과 시각 범위를 고른다.
+2. 탐지 유형별 이미지 metadata를 확인한다.
+3. presigned GET URL로 원본 이미지를 열어본다.
+
+이미지 binary는 MQTT/IoT Core가 아니라 S3 `image_snapshot/`에 직접 업로드된다. Dashboard는 객체를 public으로 만들지 않고 짧은 만료의 presigned URL만 사용한다.
+
+## 8. User Management
 
 `super_admin` 또는 legacy `org_admin`은 Sidebar의 `사용자 관리`에서
 `/admin/users`로 이동한다.
@@ -134,7 +156,7 @@ Backend도 Cloud Infra 보고서 조회에 System 권한을 강제한다. 보고
 생성/삭제는 Cognito와 RDS를 함께 변경한다. 실패하면 완료로 표시하지 않으며,
 Backend는 audit log에 actor와 작업을 기록한다.
 
-## 7. 로그아웃
+## 9. 로그아웃
 
 Sidebar 하단의 로그아웃을 누르면:
 

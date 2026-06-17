@@ -79,7 +79,7 @@ ALB는 public subnet에 있고 ECS task는 private-app subnet에 있으며 publi
 
 ### WAF 상태
 
-현재 확인한 `data-dashboard`, `data-dashboard-permanent`, `data-dashboard-dns` Terraform root에는 `aws_wafv2*` 리소스가 없다. 따라서 WAF는 현재 구현으로 단정하지 않고 선택/계획 항목으로 분류한다.
+문서상 목표 진입 경로는 CloudFront + WAF다. 다만 현재 Terraform root에서 `aws_wafv2*` 리소스가 확인되지 않는 경우에는 WAF를 구현 완료로 단정하지 않고 보안 강화 계획 또는 선택 구성으로 분리해 표시한다.
 
 ---
 

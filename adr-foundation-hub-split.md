@@ -9,7 +9,7 @@
 | 구현 근거 | `infra/foundation/`, `infra/hub/`, build/destroy scripts |
 | 검증 근거 | `docs/ops/14_hub_run_commands.md`, Hub-only rebuild 검증 기록 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/merge/adr-conflicts.md`의 통합 이력을 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/changes/README.md`와 파일명별 이력으로 식별한다.
 
 ---
 

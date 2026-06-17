@@ -51,14 +51,14 @@
 
 | ID | 요구사항 명 | Risk Twin 기반 실현 내용 | 구현/검증 도구 |
 | --- | --- | --- | --- |
-| FR-DATA-01 | Edge → IoT Core 발행 | Edge Agent가 factory_state·infra_state 토픽을 X.509 mTLS로 IoT Core에 발행하여 공장 상태를 안전하게 전송 | AWS IoT Core, X.509 |
+| FR-DATA-01 | Edge → IoT Core 발행 | Edge Agent가 `factory_state`·`infra_state` 상태와 `image_snapshot` metadata를 X.509 mTLS로 IoT Core에 발행하여 공장 상태를 안전하게 전송. 이미지 binary는 IoT Core가 아니라 S3 직접 업로드 경로를 사용 | AWS IoT Core, X.509, S3 |
 | FR-DATA-02 | 원본 데이터 보존 | IoT Core로 수신한 공장 상태 원본을 S3에 보존하여 감사·재처리·보고서 입력 근거로 사용 | IoT Rule, S3 |
 | FR-DATA-03 | Risk 정규화/계산 | 원본 데이터를 표준 형식으로 정규화하고 센서·AI·상태 지연·파이프라인 상태를 종합해 공장별 Risk Score와 상태 등급을 산출 | AWS Lambda |
 | FR-DATA-04 | 최신/이력 데이터 저장 | 공장별 최신 상태와 최근 이력 데이터를 분리 저장하여 현재 화면 조회와 추세 분석을 모두 지원 | Amazon DynamoDB |
 | FR-DATA-05 | 처리 결과 보존 | Risk·환경·인프라 처리 결과를 별도 저장소에 보존해 상세 이력·감사·보고서 입력에 사용 | S3 |
 | FR-DATA-06 | 상태 변화 푸시 | 공장 상태 변화가 발생하면 Dashboard에 준실시간으로 전달되어 사용자가 최신 위험 상태를 확인할 수 있어야 함 | DDB Streams, Lambda, Redis, WebSocket |
 | FR-DATA-07 | 일간 LLM 보고서 생성 | 매일 정해진 시각에 최근 공장 상태와 주요 이벤트를 요약한 한국어 Markdown 일간 보고서를 자동 생성 | EventBridge, Lambda, Bedrock |
-| FR-DATA-08 | 보고서 메타데이터 관리 | 생성된 보고서의 위치, 생성 시각, 대상 공장, 요약 정보를 별도 메타데이터로 관리하여 Dashboard에서 조회 가능하게 함 | S3, DynamoDB |
+| FR-DATA-08 | 보고서 조회 경로 관리 | 생성된 보고서의 위치, 생성 시각, 대상 공장 정보를 S3 `reports/daily/` 경로와 객체 metadata로 관리하여 Dashboard에서 조회 가능하게 함 | S3 |
 
 구현 상세: [Edge IoT Publisher](component-edge-iot-publisher) · [Lambda Data Processor](component-data-processor) · [Risk Score Engine](component-risk-score-engine) · [실시간 갱신 구조](architecture-realtime-update) · [Reporting Pipeline](architecture-reporting-pipeline) · [Daily Report Generator](component-daily-report-generator)
 
@@ -73,7 +73,9 @@
 | FR-DASH-03 | Environment 추세 화면 | 온도·습도·기압 등 환경 센서와 AI 이상 감지 결과의 최근 추세를 그래프로 표시 | React Chart, DynamoDB |
 | FR-DASH-04 | Infrastructure 화면 | 노드 자원, 워크로드 상태, 장치 가용성, 데이터 파이프라인 상태를 공장 단위로 표시 | React Chart, DynamoDB |
 | FR-DASH-05 | Timeline 화면 | Risk 상태 변화, 주요 원인 변화, 노드, 워크로드, 장치 이상을 시간순으로 통합 표시해 원인 추적성을 확보 | React, DynamoDB, S3 |
-| FR-DASH-06 | 일간 보고서 열람 | 사용자가 날짜와 공장 기준으로 일간 보고서를 조회하고 Markdown 형식으로 열람할 수 있어야 함 | React Markdown, S3, DynamoDB |
+| FR-DASH-06 | 일간 보고서 열람 | 사용자가 날짜와 공장 기준으로 S3 `reports/daily/`의 일간 보고서를 조회하고 Markdown 형식으로 열람할 수 있어야 함 | React Markdown, S3 |
+| FR-DASH-10 | AI 채팅 질의 | 사용자가 자연어로 공장 상태·원인·추이·보고서·증빙 이미지를 질문하고, Backend가 RBAC 적용 후 Evidence 기반 답변을 제공 | React, FastAPI, Bedrock, DynamoDB, S3 |
+| FR-DASH-11 | 이미지 스냅샷 조회 | System 권한 사용자가 AI 이벤트 이미지 스냅샷을 presigned URL 기반으로 조회할 수 있어야 함 | React, FastAPI, S3 |
 | FR-DASH-07 | 실시간 갱신 | 공장 상태 변화가 발생하면 Dashboard 화면이 준실시간으로 갱신되고, 실시간 경로 장애 시 주기적 조회 방식으로 보완 | WebSocket, FastAPI |
 | FR-DASH-08 | 사용자별 조회 범위 | 인증된 사용자는 자신에게 허용된 공장 데이터만 조회할 수 있으며, 미인가 공장 직접 호출은 차단 | FastAPI, Cognito, RDS |
 | FR-DASH-09 | 역할 분리 | 관리자와 일반 조회자 등 사용자 역할에 따라 접근 가능한 화면과 API 범위를 분리 | FastAPI RBAC, Cognito Group |

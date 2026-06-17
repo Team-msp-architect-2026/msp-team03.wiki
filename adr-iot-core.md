@@ -9,7 +9,7 @@
 | 구현 근거 | `infra/data-pipeline/iot_rule.tf`, `charts/aegis-spoke/`, edge publisher 구현 |
 | 검증 근거 | `docs/ops/23_data_pipeline.md`, Factory A/B/C raw·processed 적재 검증 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix 충돌은 `docs/changes/README.md`와 파일명별 이력으로 식별한다.
 
 ---
 

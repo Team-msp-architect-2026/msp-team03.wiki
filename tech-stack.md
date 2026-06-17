@@ -77,7 +77,7 @@ Control 플레인의 핵심은 Hub EKS가 Tailscale 경유로 Factory K3s API에
 | `DataProcessorRefresh1m` | active | 입력 중단 factory freshness 갱신 | EventBridge schedule |
 | `GraphAggregator5m` | active | 5분 graph bucket 생성 | `GRAPH#5M`, S3 `processed_agg/` |
 | CloudInfra Fast Collector | active | ECS/ALB/RDS/Redis/CloudFront/DLQ 등 빠른 상태 수집 | 1분 주기 Lambda |
-| CloudInfra Slow Collector | active | EKS, NAT, OpenSearch, S3 freshness 등 느린 상태 수집 | 5분 주기 Lambda |
+| CloudInfra Slow Collector | active | EKS/Kubernetes/ArgoCD/S3 freshness 등 느린 상태 수집 | 5분 주기 Lambda |
 | RiskAlertDispatcher | active | processed snapshot 기반 Slack alert, dedupe, cooldown | notifier와 별도 Lambda |
 | SnapshotPresigner | active | image snapshot presigned PUT URL 발급 | HTTP API + Lambda |
 | Risk Normalizer | active (module) | IoT payload 정규화 모듈 | 독립 서비스가 아님 |
@@ -93,11 +93,12 @@ Control 플레인의 핵심은 Hub EKS가 Tailscale 경유로 Factory K3s API에
 | 기술 | 상태 | 현재 역할 | 기준 |
 | --- | --- | --- | --- |
 | React 18 + Vite 6 | active | Dashboard SPA | `apps/dashboard-web/package.json` |
-| TypeScript 5.6, Vitest, ESLint | active | frontend build/test/lint toolchain | `node_modules` 설치 후 재검증 필요 |
+| TypeScript 5.6, Vitest, ESLint | active | frontend build/test/lint toolchain | 2026-06-10 통합 기준 lint/test/build 통과 |
 | CloudFront + S3 | active | SPA 정적 배포 | permanent stack과 DNS stack 분리 |
 | Cognito Hosted UI | active | OIDC Authorization Code + PKCE | JWT 검증과 RDS RBAC 병행 |
 | ALB + ECS Fargate | active | Dashboard Backend 실행 경로 | 1 vCPU/2 GiB 기본 task |
 | FastAPI + Uvicorn | active | REST API와 WebSocket endpoint | `apps/dashboard-backend` |
+| Bedrock Converse | active | `/chat/query` 질문 해석과 Evidence 기반 답변 생성 | ADR 0033/0034 |
 | DynamoDB/S3 read-only access | active | factory, graph, cloud infra, report 조회 | backend task role |
 | RDS PostgreSQL | active | 사용자, 공장, 권한 metadata | 단일 DB instance, 2AZ subnet group, `multi_az=false` |
 | ElastiCache Redis | active | notifier/backend Pub/Sub | TLS, AUTH token, single shard |

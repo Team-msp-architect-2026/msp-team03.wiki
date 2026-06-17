@@ -22,7 +22,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | 단일 report generator Lambda | Reporting은 Step Functions와 7개 Lambda로 구성된다. factory report와 cloud infra report 분기가 있다. |
 | Bedrock Claude 3 Haiku | 코드와 Terraform 기본값은 Claude 3 Sonnet이다. 실제 배포값은 운영 환경 변수로 구분해 확인해야 한다. |
 | Factory 공통 Edge-Agent | Factory A는 `factory-a-log-adapter`와 `edge-iot-publisher`, `snapshot-uploader`를 쓴다. Factory B/C는 VM 로컬 dummy generator와 hostPath outbox, K3s `edge-iot-publisher`를 쓴다. |
-| CloudFront + WAF | Terraform 리소스에서 WAF 구현은 확인되지 않았다. WAF는 현재 구현이 아니라 보안 강화 계획 또는 선택 구성으로 본다. |
+| CloudFront + WAF | 문서상 목표 진입 경로는 CloudFront + WAF다. 현재 Terraform 구현 확인 시 WAF 리소스가 없으면 보안 강화 계획/선택 구성으로 별도 표시한다. |
 
 ## 현재 아키텍처 요약
 
@@ -59,7 +59,7 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 | Factory A baseline | 배포 검증 완료 | Safe-Edge K3s, failover/failback, Hub-Spoke 연결 이력 |
 | Factory B/C testbed | 배포 검증 완료 이력 있음 | dummy generator, hostPath outbox, IoT Core/S3 raw 분리 적재 이력. Phase 8 이후 factory-b 재등록 및 sync 검증 이력 있음 |
 | Data pipeline | 구현 완료 및 배포 검증 완료 이력 있음 | DataProcessor, GraphAggregator5m, CloudInfra collector, RiskAlertDispatcher 코드와 운영 문서 |
-| Dashboard Web/API | 구현 완료 | ECS Fargate FastAPI와 SPA 코드 통합 완료. 통합본 의존성 기반 테스트는 대기 |
+| Dashboard Web/API | 구현 완료 | ECS Fargate FastAPI와 SPA 코드 통합 완료. 2026-06-10 통합 기준 backend pytest 223개, web lint/test 84개/build 검증 통과. 실환경 기능별 smoke는 별도 |
 | Reporting | 구현 완료 및 배포 검증 완료 이력 있음 | Step Functions, 7 Lambda, Bedrock report, S3 report 산출물 |
 | Terraform | 부분 검증 완료, 추가 검증 대기 | `terraform fmt -check` 통과. Phase 8 이후 일부 root에서 backend access 기반 state/plan 작업 이력이 있으나 모든 후속 smoke test 전 state ownership 재확인 필요 |
 | AWS/K3s smoke test | 통합본 검증 대기 | Phase 8에서 apply/destroy/import 및 실환경 smoke test는 수행하지 않음 |

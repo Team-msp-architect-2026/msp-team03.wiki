@@ -52,12 +52,12 @@ end-to-end smoke test는 실환경 기준 별도 검증 대기
 
 | 항목 | 상태 | 내용 |
 | --- | --- | --- |
-| Frontend | 구현 완료 | React/Vite SPA. 메뉴는 Fleet Overview, Factory Detail, Cloud Infra, Daily Reports, User Management |
+| Frontend | 구현 완료 | React/Vite SPA. 메뉴는 Fleet Overview, Factory Detail, Cloud Infra, Image Snapshots, AI Chat, Daily Reports, User Management |
 | Backend API | 구현 완료 | ECS Fargate FastAPI. DynamoDB/S3/RDS/Redis/Cognito와 연동 |
 | Auth | 구현 완료 | Cognito Hosted UI와 JWT 기반 접근 |
 | WebSocket | 구현 완료 | DynamoDB Streams -> Lambda notifier -> Redis -> backend WebSocket push |
 | RDS | 구현 완료 | 단일 PostgreSQL 인스턴스, 2AZ subnet group, `multi_az=false` |
-| 통합본 테스트 | 대기 | backend는 `boto3` 미설치로 pytest 미실행, frontend는 `node_modules` 미설치로 lint/test/build 미실행 |
+| 통합본 테스트 | 통과 | 2026-06-10 통합 기준 dashboard-backend pytest 223개, dashboard-web lint/test 84개/build 통과. 실환경 smoke test는 별도 |
 
 ## Reporting
 
@@ -74,7 +74,7 @@ end-to-end smoke test는 실환경 기준 별도 검증 대기
 | 항목 | 상태 | 내용 |
 | --- | --- | --- |
 | CloudInfra Fast collector | 구현 완료 | ECS/ALB/RDS/Redis/CloudFront/DLQ 등 빠른 상태를 `CLOUD#infra/LATEST.fast`와 history에 저장 |
-| CloudInfra Slow collector | 구현 완료 | EKS node group, NAT, OpenSearch 등 느린 지표를 `CLOUD#infra/LATEST.slow`와 history에 저장 |
+| CloudInfra Slow collector | 구현 완료 | EKS/Kubernetes/ArgoCD/S3 freshness 등 느린 지표를 `CLOUD#infra/LATEST.slow`와 history에 저장. OpenSearch는 후속/목표 범위 |
 | Alerting | 구현 완료 | RiskAlertDispatcher가 danger/critical, collector error, ALB unhealthy 등 alert state를 관리 |
 | Snapshot | 구현 완료 | image binary는 IoT Core를 통과하지 않고 S3로 업로드. MQTT에는 metadata event만 전달 |
 | WAF | 계획/선택 구성 | 현재 `infra/data-dashboard*` Terraform에서 WAF 리소스는 확인되지 않음 |
@@ -91,16 +91,16 @@ Phase 8 기록 기준 다음 앱 테스트가 통과했다.
 | `python -m pytest -q apps/risk-alert-dispatcher` | 29 passed |
 | `python -m pytest -q apps/snapshot-presigner` | 7 passed |
 | `python -m pytest -q apps/daily-report-generator` | 15 passed |
+| dashboard-backend pytest | 223 passed |
+| dashboard-web lint/test/build | lint 통과, 84 passed, build 통과 |
 
 주의: 모든 앱 test path를 한 번에 실행하면 `tests` package import collision이 발생한다. 앱별로
 나누어 실행하는 방식을 기준으로 한다.
 
-## 통합본에서 미실행된 테스트
+## 통합본에서 남은 실환경 검증
 
 | 영역 | 상태 | 사유 |
 | --- | --- | --- |
-| Dashboard backend pytest | 통합본 검증 대기 | 현재 Python 환경에 `boto3`가 없어 미실행 |
-| Dashboard web lint/test/build | 통합본 검증 대기 | `node_modules/`가 없어 `eslint`, `vitest`, `tsc` 실행 불가 |
 | Dashboard HTTP/API smoke | 부분 이력 있음, 통합본 검증 대기 | Phase 8 이후 Admin UI/ALB/Route53/healthy target 검증 이력이 있으나 Dashboard 기능별 API smoke는 별도 확인 필요 |
 | IoT -> S3/DynamoDB/Dashboard end-to-end | 통합본 검증 대기 | 실환경 publish smoke test 미실행 |
 | Daily report generation/export smoke | 통합본 검증 대기 | 통합본 기준 Step Functions 실행 미실행 |
@@ -119,12 +119,11 @@ Phase 8 기록 기준 다음 앱 테스트가 통과했다.
 
 ## 다음 우선순위
 
-1. Dashboard backend 개발 의존성을 설치하고 `python -m pytest -q apps/dashboard-backend`를 재실행한다.
-2. Dashboard web에서 `npm ci` 후 `npm run lint`, `npm test -- --run`, `npm run build`를 재실행한다.
-3. Terraform provider가 정상 동작하는 환경에서 남은 root의 `terraform validate`와 read-only plan을 재확인한다.
-4. backend/state ownership을 재확인한 뒤에만 추가 AWS/K3s smoke test 또는 destructive 작업을 실행한다.
-5. 대표 이미지의 편집 가능한 원본을 확보하거나 새 원본을 관리 대상으로 만들고, 본 문서의 보정 항목을 이미지에 반영한다.
-6. ADR 번호 충돌과 source-labeled Markdown 초안을 후속 Wiki 세션에서 최종 문장으로 정리한다.
+1. Terraform provider가 정상 동작하는 환경에서 남은 root의 `terraform validate`와 read-only plan을 재확인한다.
+2. backend/state ownership을 재확인한 뒤에만 추가 AWS/K3s smoke test 또는 destructive 작업을 실행한다.
+3. Dashboard/API/IoT/report/snapshot 실환경 smoke test를 실행한다.
+4. 대표 이미지의 편집 가능한 원본을 확보하거나 새 원본을 관리 대상으로 만들고, 본 문서의 보정 항목을 이미지에 반영한다.
+5. ADR 번호 충돌과 source-labeled Markdown 초안을 후속 Wiki 세션에서 최종 문장으로 정리한다.
 
 ## 공개 문서 작성 기준
 

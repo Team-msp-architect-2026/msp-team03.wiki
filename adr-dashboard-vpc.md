@@ -9,7 +9,7 @@
 | 구현 근거 | `infra/data-dashboard/`, `data-dashboard-permanent/`, `data-dashboard-dns/`, FastAPI Backend |
 | 검증 근거 | Dashboard Web/API 배포, `/healthz`, ECS rollout과 Backend/Web test 기록 |
 
-> Wiki ADR 파일명은 유지한다. `0007`, `0012` 등 번호 충돌 가능성은 `docs/merge/adr-conflicts.md`의 파일명별 이력으로 식별한다.
+> Wiki ADR 파일명은 유지한다. `0007`, `0012` 등 번호 충돌 가능성은 번호 단독이 아니라 `docs/changes/README.md`와 파일명별 이력으로 식별한다.
 
 ---
 

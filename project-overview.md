@@ -54,6 +54,7 @@ Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 | Dashboard | CloudFront/S3 SPA, Cognito, ALB/ECS FastAPI, RDS PostgreSQL, Redis/WebSocket |
 | Cloud Infra | Fast/Slow collector, `CLOUD#infra`, Cloud Infra 화면 |
 | Reporting | Step Functions, reporting Lambda, Bedrock, S3 `reports/daily`, Dashboard report 조회와 DOCX export |
+| AI Chat | `/chat` 자연어 QA, Bedrock Resolve/Explain, Evidence 패널, 보고서/이미지 증빙 조회 |
 | Alerting | RiskAlertDispatcher, Slack webhook routing, DynamoDB `ALERT#` dedupe/cooldown |
 | Snapshot | SnapshotPresigner, snapshot-uploader, S3 `image_snapshot`, MQTT metadata |
 | RBAC | Cognito 사용자 인증, RDS 사용자/공장/권한 메타데이터, `can_view_system` |
@@ -67,6 +68,7 @@ Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 | Safety Score | DataProcessor 내부 risk 계산과 gate/top cause |
 | Cloud Infra 화면 | AWS/EKS/Kubernetes 상태를 별도 read model로 제공 |
 | Daily Report | S3 processed 기반 Bedrock 초안 생성과 Dashboard 조회 |
+| AI Chat | 공장 상태·원인·추이·보고서·증빙 이미지에 대한 자연어 질의 |
 | Slack Alert | warning confirmation, danger immediate, dedupe/cooldown |
 | Image Snapshot | 원본 이미지는 S3 upload, MQTT는 metadata 전송 |
 | RBAC | 역할별 메뉴와 API 접근 제어 |
@@ -85,14 +87,13 @@ Dashboard 권한을 검증하기 위한 테스트 데이터로 해석한다.
 
 ## 현재 통합본 검증 상태
 
-`MERGE_TODO.md`는 Phase 8 통합 검증이 완료됐다고 기록한다 (저장소 루트 참조). 다만
-`docs/merge/phase8-integration-verification.md` 기준으로 다음은 아직 남아 있다.
+2026-06-10 통합 기준 앱 테스트와 주요 정적 검증은 통과했다. 실환경 smoke test는 별도 단계로 남아 있다.
 
 | 항목 | 상태 |
 | --- | --- |
 | DataProcessor, CloudInfra, GraphAggregator, Alert, SnapshotPresigner, Report 단위 테스트 | 통과 |
-| Dashboard backend pytest | 현재 환경에 `boto3` 등 의존성 미설치로 재실행 필요 |
-| Dashboard web lint/test/build | `node_modules/` 미설치로 재실행 필요 |
+| Dashboard backend pytest | 223 passed |
+| Dashboard web lint/test/build | lint 통과, test 84 passed, build 통과 |
 | Terraform fmt | 주요 root 통과 |
 | Terraform validate | provider plugin 로컬 실행 문제로 재검증 필요 |
 | AWS/K3s smoke test | state ownership 확인 후 실행 필요 |

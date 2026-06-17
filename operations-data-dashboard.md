@@ -73,7 +73,7 @@ scripts/ops/deploy-dashboard-backend.sh sha-<git-sha>
 3. `backend_container_image=<ECR sha tag>`로 apply → 새 task definition revision 생성
 4. ECS service rolling update 후 `services-stable` 대기
 5. running task image/health, ALB target health 확인
-6. `/healthz`, `/readyz`, 비인증 엔드포인트 401, 인증 후 200 확인
+6. `/healthz`, `/readyz`, 비인증 엔드포인트 401(`/chat/query` 포함), Dashboard SPA route(`/chat` 포함) 200 확인
 7. 동일 image override 기준 post-apply plan이 `No changes`인지 확인
 
 Terraform state의 backend image tag를 immutable `sha-*`로 고정해 두므로, 코드 push만으로는 ECS가 자동 rollout되지 않는다. 항상 위 스크립트(=Terraform apply)를 거쳐야 새 이미지가 반영된다.
@@ -110,7 +110,7 @@ Terraform state의 backend image tag를 immutable `sha-*`로 고정해 두므로
 
 - Cognito `sub`는 개인 식별자이므로 문서·state에 남기지 않는다.
 - 비밀번호는 Cognito 임시 비밀번호/초기 설정 흐름으로만 다루고 RDS에는 저장하지 않는다.
-- `DELETE /admin/users/{id}`는 Cognito 사용자 disable + RDS `disabled` 표시의 soft-delete다.
+- `DELETE /admin/users/{id}`는 Cognito `AdminDeleteUser`와 RDS `app_user` row 삭제를 함께 수행한다. 과거 soft-delete로 남은 disabled row가 있으면 같은 email 재생성 시 Backend가 stale Cognito/RDS 정보를 정리한 뒤 신규 사용자를 만든다.
 - backend startup은 `DATABASE_AUTO_CREATE_METADATA=true`일 때 RBAC metadata table을 idempotent하게 생성하고 `DASHBOARD_FACTORY_IDS`를 `factory` table에 동기화한다.
 
 ## History 조회 경로와 알려진 이슈
@@ -194,7 +194,7 @@ terraform -chdir=infra/data-dashboard plan -destroy \
 - Cognito users/configuration
 - backend ECR images
 - web S3 objects와 CloudFront
-- report DynamoDB
+- report 관련 permanent 리소스와 S3 `reports/daily/` 산출물
 - Foundation S3/DynamoDB 및 data/report/image objects
 
 `terraform destroy`를 permanent/DNS root에서 직접 실행하지 않는다. 해당 계층 삭제는 별도 데이터 이관, registrar 변경, state backup과 승인 절차가 필요한 영구 폐기 작업이다.

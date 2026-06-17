@@ -20,7 +20,7 @@
 
 | 용어 | 정의 |
 | --- | --- |
-| source_type | Edge가 보내는 두 종류의 상태. `factory_state`(센서·AI, 3초)와 `infra_state`(노드·워크로드·장치·heartbeat, 20초) |
+| source_type | Edge/DataProcessor가 처리하는 canonical source type. `factory_state`(센서·AI, 3초), `infra_state`(노드·워크로드·장치·heartbeat, 20초), `image_snapshot`(이미지 metadata). 이미지 binary는 IoT Core를 통과하지 않고 S3에 직접 업로드된다. |
 | canonical JSON | Edge가 원천 상태를 표준 형식으로 변환한 이벤트. IoT Core로 송신 |
 | read model | 조회용으로 가공된 저장 형태(DynamoDB LATEST/HISTORY/GRAPH·S3 processed). Dashboard는 원본이 아니라 read model을 우선 조회 |
 | LATEST | DynamoDB `pk=FACTORY#{id}, sk=LATEST`. factory별 최신 전체 상태 1건(TTL 없음) |

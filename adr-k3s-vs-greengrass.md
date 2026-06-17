@@ -9,7 +9,7 @@
 | 구현 근거 | `charts/aegis-spoke/`, `envs/factory-a|b|c/`, Hub ArgoCD/ApplicationSet |
 | 검증 근거 | `docs/ops/09_failover_failback_test_results.md`, factory-b/c testbed 운영 문서 |
 
-> Wiki ADR 파일명은 유지한다. 숫자 prefix가 있는 통합 변경 기록의 충돌은 `docs/merge/adr-conflicts.md`를 따른다.
+> Wiki ADR 파일명은 유지한다. 숫자 prefix가 있는 통합 변경 기록의 충돌은 `docs/changes/README.md`와 파일명별 이력으로 식별한다.
 
 ---
 
