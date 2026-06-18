@@ -8,7 +8,8 @@ Dashboard로 연결해 공장별 위험 상태와 운영 리포트를 한 화면
 기준: 최종 통합본 (워크스트림 A·B 코드·문서 단일 repo 통합 완료, 2026-06-10 merge)
 
 ## 대표 아키텍처
-<img width="1000" height="750" alt="agiespi_architecture_overview_final3 drawio" src="https://github.com/user-attachments/assets/5982182f-7a68-4e59-97e3-a2114f0a6b6f" />
+<img width="1000" height="750" alt="aegis-pi_final3 drawio" src="https://github.com/user-attachments/assets/d77304c6-20fc-4c34-9276-7599a612127f" />
+
 
 
 위 이미지는 전체 영역과 주요 흐름을 보여주는 대표 이미지다. 
