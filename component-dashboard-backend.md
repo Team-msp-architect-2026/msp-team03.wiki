@@ -17,7 +17,7 @@ Dashboard Backend는 `infra/data-dashboard/ecs.tf`에서 ECS Fargate service로 
 | Logs | CloudWatch Logs `/ecs/<prefix>-backend` |
 | Secret injection | Secrets Manager `DATABASE_URL`, `REDIS_URL` |
 
-Task role은 DynamoDB FactoryStatus read, S3 processed/reports read, Secrets Manager read, Cognito user admin 일부 권한을 가진다. Control/Management VPC의 EKS, ArgoCD, Spoke K3s API 권한은 포함하지 않는다.
+Task role은 DynamoDB FactoryStatus read, S3 processed/reports/image_snapshot read, Secrets Manager read, Cognito user admin 일부 권한을 가진다. Control/Management VPC의 EKS, ArgoCD, Spoke K3s API 권한은 포함하지 않는다.
 
 ---
 
@@ -30,6 +30,7 @@ Task role은 DynamoDB FactoryStatus read, S3 processed/reports read, Secrets Man
 | `routers.factories` | `/factories` | 공장 latest, summary, history |
 | `routers.cloud_infra` | `/cloud-infra` | cloud/system read model |
 | `routers.reports` | `/reports` | S3 Markdown report 목록/본문 |
+| `routers.image_snapshots` | `/image-snapshots` | S3 image snapshot 목록과 presigned GET |
 | `routers.admin_users` | `/admin/users` | 사용자/RBAC 관리 |
 | `routers.auth_me` | `/auth/me` | 현재 principal 조회 |
 | `routers.ws` | `/ws/factories/{factory_id}` | Redis Pub/Sub WebSocket bridge |
@@ -47,6 +48,8 @@ Task role은 DynamoDB FactoryStatus read, S3 processed/reports read, Secrets Man
 | GET | `/cloud-infra/history` | system view 권한 | DynamoDB `HISTORY#FAST#`/`HISTORY#SLOW#` |
 | GET | `/reports` | 공장/system 권한별 필터 | S3 `reports/daily/` |
 | GET | `/reports/{report_date}/{factory_id}` | 공장 또는 system 권한 | S3 report Markdown |
+| GET | `/image-snapshots/range` | system view 권한 | S3 `image_snapshot/` partition 범위 |
+| GET | `/image-snapshots` | system view 권한 | S3 image 목록 + presigned GET |
 | GET | `/admin/users` | user admin 권한 | RDS metadata |
 | POST | `/admin/users` | user admin 권한 | Cognito AdminCreateUser + RDS |
 | PATCH | `/admin/users/{user_id}` | user admin 권한 | RDS |
@@ -110,13 +113,14 @@ Batch/list mode는 기본 `DASHBOARD_FACTORY_DISCOVERY_MODE=batch_get`이고 `DA
 
 ### S3
 
-`services/s3.py`는 `aegis-bucket-data`의 report prefix를 읽는다.
+`services/s3.py`는 `aegis-bucket-data`의 report와 image snapshot prefix를 읽는다.
 
 ```text
-reports/daily/yyyy=YYYY/mm=MM/dd=DD/{factory_id}/report.md
+reports/daily/yyyy=YYYY/mm=MM/dd=DD/{target}/report.md
+image_snapshot/factory_id={factory_id}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{filename}
 ```
 
-목록은 `ListObjectsV2`, 본문은 `GetObject`로 읽고, 실패/timeout은 504로 변환한다.
+Report 목록은 `ListObjectsV2`, 본문은 `GetObject`로 읽는다. Image Snapshot 목록은 S3 partition을 제한해 `ListObjectsV2`로 조회하고, 브라우저가 직접 받을 수 있는 presigned GET URL을 반환한다. 실패/timeout은 504로 변환한다.
 
 ### RDS PostgreSQL
 
@@ -159,7 +163,7 @@ History endpoint는 `since` query를 지원해 delta refresh가 가능하다. 1�
 | Primary | `ALBRequestCountPerTarget`, 기본 target 40 req/target/min |
 | Safety net | `ECSServiceAverageCPUUtilization`, 기본 target 50% |
 | Cooldown | scale-out 60s, scale-in 300s |
-| Capacity | 기본 min 2, max는 변수로 제어 |
+| Capacity | demo 기준 desired/running 2, Application Auto Scaling min 2 / max 2 |
 
 현재 demo profile은 warm task 2개를 유지하는 쪽에 무게를 둔다. Terraform은 ECS service의 `desired_count`와 `task_definition` 변경을 ignore하여 deployment/autoscaling과 충돌하지 않게 한다.
 

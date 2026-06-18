@@ -100,10 +100,10 @@ Dashboard Backend는 S3를 read-only로 사용한다.
 ```text
 processed/{factory_id}/{dataset}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{message_id}.json
 image_snapshot/factory_id={factory_id}/yyyy=YYYY/mm=MM/dd=DD/hh=HH/{object}
-reports/daily/yyyy=YYYY/mm=MM/dd=DD/{factory_id}/report.md
+reports/daily/yyyy=YYYY/mm=MM/dd=DD/{target}/report.md
 ```
 
-현재 report API는 `reports/daily/` prefix를 list/get한다. image snapshot API는 S3 `image_snapshot/` 객체를 presigned GET으로 제공한다. S3 raw 원본은 Dashboard 카드의 직접 조회 모델이 아니다.
+`target`은 `factory-a|factory-b|factory-c` 같은 공장 ID 또는 `cloud-infra`다. 현재 report API는 `reports/daily/` prefix를 list/get한다. image snapshot API는 S3 `image_snapshot/` 객체를 presigned GET으로 제공한다. S3 raw 원본은 Dashboard 카드의 직접 조회 모델이 아니다.
 
 ### RDS PostgreSQL Metadata
 
@@ -224,7 +224,7 @@ Endpoints:
 
 ```text
 GET /reports
-GET /reports/{report_date}/{factory_id}
+GET /reports/{report_date}/{target}
 ```
 
 `GET /reports` 응답:
@@ -244,11 +244,11 @@ size_bytes
 Endpoints:
 
 ```text
+GET /image-snapshots/range
 GET /image-snapshots
-GET /image-snapshots/{factory_id}
 ```
 
-이미지 binary는 IoT Core를 통과하지 않고 S3 `image_snapshot/`에 저장된다. Dashboard Backend는 metadata와 S3 object key를 기준으로 presigned GET URL을 발급해 화면에 전달한다. `LATEST.latest_image_snapshot`와 `last_image_snapshot_at`은 최신 증빙 표시와 채팅 evidence 보강에 사용된다.
+이미지 binary는 IoT Core를 통과하지 않고 S3 `image_snapshot/`에 저장된다. Dashboard Backend는 `range` endpoint로 picker 가용 범위를 제공하고, 목록 endpoint에서 metadata와 S3 object key를 기준으로 presigned GET URL을 발급해 화면에 전달한다. `LATEST.latest_image_snapshot`와 `last_image_snapshot_at`은 최신 증빙 표시와 채팅 evidence 보강에 사용된다.
 
 ### Auth/RBAC
 

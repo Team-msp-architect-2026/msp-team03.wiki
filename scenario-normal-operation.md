@@ -12,9 +12,9 @@
 | Telemetry | `factory_state`, `infra_state`가 IoT Core로 지속 publish된다 |
 | Data Pipeline | raw/processed 저장과 DynamoDB read model 갱신이 성공한다 |
 | Freshness | `pipeline_status=normal`, 최신 infra age가 60초 이하이다 |
-| Dashboard | Factory, Cloud Infra, 그래프, 최신 이미지와 보고서를 조회할 수 있다 |
+| Dashboard | Factory, Cloud Infra, 그래프, 보고서를 조회할 수 있고, image snapshot API/화면은 System 권한으로 접근된다 |
 | Alert | 전송 조건이 없고, warning 확인/cooldown 상태가 불필요하게 생성되지 않는다 |
-| Report | 매일 00:30 KST에 전일 Factory/Cloud Infra 보고서가 생성된다 |
+| Report | reporting stack과 Scheduler가 배포된 기간에 00:30 KST 전일 Factory/Cloud Infra 보고서가 생성된다 |
 
 Factory B/C는 VM 테스트베드의 synthetic dummy data다. 화면과 알림이 동일한 파이프라인을 사용하더라도 실제 생산 공장 사건으로 해석하지 않는다.
 
@@ -101,7 +101,7 @@ Fast Collector는 1분, Slow Collector는 5분 주기로 cloud-side 상태를 �
   -> ALB HTTPS
   -> ECS Fargate FastAPI Backend
       -> DynamoDB LATEST/HISTORY/GRAPH/CLOUD read
-      -> S3 reports read
+      -> S3 reports/image_snapshot read
       -> RDS RBAC metadata
       -> Redis/WebSocket
 ```
@@ -130,7 +130,7 @@ RiskAlertDispatcher는 Factory state snapshot과 Cloud Infra fast/slow snapshot�
 ## 6. 일일 보고서
 
 ```text
-매일 00:30 KST EventBridge Scheduler
+reporting stack 배포 시 00:30 KST EventBridge Scheduler
   -> Step Functions
   -> 전일 24시간 Factory/Cloud Infra processed data 집계
   -> report-context.json 생성
@@ -141,6 +141,7 @@ RiskAlertDispatcher는 Factory state snapshot과 Cloud Infra fast/slow snapshot�
 ```
 
 보고서 문장은 운영 판단의 정본이 아니다. `report-context.json`, processed object와 집계 결과가 근거이며, 최종 Markdown은 운영자 검토용이다.
+비용 절감을 위해 reporting stack은 검증 후 destroy될 수 있다. 이 경우 Dashboard는 이미 S3에 생성된 `reports/daily/` 산출물만 읽고, 신규 일일 보고서는 Scheduler가 다시 배포될 때 생성된다.
 
 ---
 

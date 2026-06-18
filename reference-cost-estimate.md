@@ -2,7 +2,7 @@
 
 기준일: 2026-06-14<br>
 상태: 구현 기준 비용 산정 (온디맨드, ap-south-1)<br>
-근거: `docs/ops/15_aws_cost_baseline.md`, `docs/ops/25_daily_factory_report_cost.md`
+근거: `docs/issues/SESSION_STATE.md`, `docs/changes/0030-ecs-backend-autoscaling.md`, `docs/ops/25_daily_factory_report_cost.md` (`docs/ops/15_aws_cost_baseline.md`는 과거 baseline 참고)
 
 이 문서는 Aegis-Pi를 구성하는 AWS 리소스의 월 추정 비용을 산출물(비용 기준서)로 정리한다.
 모든 수치는 세금·크레딧·Free Tier·Savings Plans·환율을 반영하지 않은 **온디맨드 기준**이며,

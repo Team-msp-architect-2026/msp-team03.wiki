@@ -158,7 +158,7 @@ checkbox를 사용한다. 삭제는 확인 dialog 후 수행한다.
 
 | 화면 | API | read model | 화면을 채우는 주요 필드 |
 |---|---|---|---|
-| Fleet `/` | `GET /factories` | `LATEST` (GSI `LATEST` / `RISK#` 정렬) | `factory_id`, `risk.level`·`risk.score`, `risk.top_causes[0..2].name`, `infra_state.node_summary.ready/total`, `pipeline_status.status`, `updated_at`, `last_factory_state_at`·`last_infra_state_at`(stale 판단) |
+| Fleet `/` | `GET /factories` | `LATEST` (GSI `LATEST` / `RISK#` 정렬) | `factory_id`, `risk.level`·`risk.score`, `risk.top_causes[0..2].name 또는 field`(name 우선, 없으면 field), `infra_state.node_summary.ready/total`, `pipeline_status.status`, `updated_at`, `last_factory_state_at`·`last_infra_state_at`(stale 판단) |
 | Factory Overview | `GET /factories/{id}` | `LATEST` (GetItem) | `dashboard.display_status`, `risk.score/level`, `risk.top_causes[]`, `factory_state.sensor.*_avg`(온/습/기압), `factory_state.ai_result.{fire,fall,bend}_score`, `infra_state.workload_summary`, `infra_state.device_summary.*_available` |
 | Environment History | `GET /factories/{id}/history?window=` | `1H`→`HISTORY#STATE`(원시, max 500), `6/12/24H`→`GRAPH#5M`(집계) | `timestamp`, `risk_score`·`risk_level`, sensor `*_avg`, AI `*_score`, `bucket_seconds`(sampling note), `top_cause_names[]`(1H 원시 구간만) |
 | Infrastructure | `GET /factories/{id}` + history | `LATEST.infra_state` + `GRAPH#5M`/`HISTORY#STATE` | node table·`node_summary`, `workload_summary`/workloads status, `device_summary`, `pipeline_status`, 자원 차트(history) |

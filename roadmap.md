@@ -16,7 +16,7 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | 영역 | 완료 내용 |
 | --- | --- |
 | Factory A Safe-Edge | Raspberry Pi K3s, Longhorn, InfluxDB/Grafana, AI workload, failover/failback 기준선 |
-| Factory B/C 테스트베드 | VM K3s, host dummy generator, hostPath outbox, common publisher |
+| Factory B/C 테스트베드 | VM K3s, host dummy generator, hostPath outbox, common publisher. 데이터 플레인 검증 이력은 있으나 formal M5 checklist closure는 별도 |
 | Hub | EKS Hub, ArgoCD, Tailscale, AWS Load Balancer Controller, Admin UI |
 | Delivery | GitHub Actions/ECR, Helm chart, Hub ArgoCD ApplicationSet |
 | IoT/Data Pipeline | IoT Rule, S3 raw, Lambda DataProcessor, DynamoDB LATEST/HISTORY#STATE, S3 processed |
@@ -76,9 +76,9 @@ Cloud Infra, Alerting, Snapshot, RBAC 코드는 통합됐고 여러 앱 단위 �
 | M2 Hub-Spoke 연결 | 완료 |
 | M3 Delivery pipeline | 완료, 운영 검증과 workflow assumption 리뷰는 지속 |
 | M4 Data plane | 구현 완료, 원본 배포 검증 이력 있음, 통합본 smoke test만 남음 |
-| M5 Factory B/C testbed | 완료, dummy data는 테스트 데이터로 해석 |
+| M5 Factory B/C testbed | 데이터 플레인/운영 검증 이력 있음, formal checklist closure는 별도. dummy data는 테스트 데이터로 해석 |
 | M6 Risk Twin/Dashboard/Report | 구현 통합 완료, AI Chat 포함. 실환경 smoke test만 남음 |
-| M7 통합 검증 | Phase 8 로컬 검증 완료, 실환경 통합 smoke test만 남음 |
+| M7 통합 검증 | Phase 8 로컬 검증 완료, formal checklist closure와 실환경 통합 smoke test가 남음 |
 
 ## 관련 문서
 

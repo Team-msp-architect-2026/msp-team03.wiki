@@ -149,6 +149,8 @@ AWS API timeout(408), read-after-write 일시 오류는 대부분 재실행으�
 3. state와 실제 AWS resource 불일치가 의심되면 `terraform show`, `aws cli`로 직접 확인한다.
 4. tainted resource는 untaint 또는 import로 교정한다.
 
+Terraform validate 자체가 provider schema/handshake 문제로 실패하면 Terraform `1.15.0+` 환경인지 먼저 확인한다. 특히 `infra/data-pipeline` 등 A-side root는 최신 Terraform 기준으로 validate를 재실행한 뒤 실제 코드 또는 state 문제인지 판단한다.
+
 ---
 
 ## Terraform backend migration / state ownership

@@ -2,7 +2,7 @@
 
 기준일: 2026-06-09<br>
 상태: 구현 완료 (Dashboard Backend 기준)<br>
-근거: `docs/specs/monitoring_dashboard/02_api_spec.md`, `docs/specs/data_storage_pipeline.md`, `apps/dashboard-backend`
+근거: `docs/specs/data_storage_pipeline.md`, `docs/ops/22_data_dashboard_vpc_runbook.md`, `apps/dashboard-backend`
 
 이 문서는 Dashboard Backend가 제공하는 REST / WebSocket / 인증 API의 단일 명세다.
 Backend는 ECS Fargate에서 실행되는 FastAPI 애플리케이션이며, Spoke K3s·EKS·ArgoCD·Tailscale
@@ -17,7 +17,7 @@ Browser (정적 SPA)
   -> ECS Fargate Dashboard Backend (FastAPI)
       -> Cognito JWT 앱 레벨 검증
       -> DynamoDB LATEST / HISTORY / GRAPH#5M / CLOUD#infra (read-only)
-      -> S3 processed / reports (read-only)
+      -> S3 processed / reports / image_snapshot (read-only)
       -> RDS PostgreSQL (사용자·공장·권한 메타데이터)
       -> Redis (캐시 + Pub/Sub subscribe)
 ```
@@ -51,15 +51,15 @@ Authorization: Bearer <Cognito Access Token>
 | GET | `/image-snapshots?factory_id=&start=&end=[&limit=N]` | JWT (System) | 시간 범위 내 스냅샷 목록 + presigned GET URL | S3 ListObjectsV2 + presign |
 | POST | `/chat/query` | Cognito JWT | 자연어 질의(상태/원인/추이/스파이크/보고서) | DDB + S3 read model, 선택적 Bedrock |
 | GET | `/reports` | Cognito JWT | 일간 보고서 목록 | S3 ListObjectsV2 (`reports/daily/`) |
-| GET | `/reports/{report_date}/{factory_id}` | Cognito JWT | 공장별 보고서 본문 (`text/markdown`) | S3 GetObject |
+| GET | `/reports/{report_date}/{factory_id}` | Cognito JWT | 공장 또는 `cloud-infra` 보고서 본문 (`text/markdown`) | S3 GetObject |
 | GET | `/auth/me` | Cognito JWT | 현재 사용자 프로필·역할·접근 가능 공장 | RDS |
 | GET | `/admin/users` | JWT (super_admin/org_admin) | 활성 사용자 목록 | RDS |
 | POST | `/admin/users` | JWT (super_admin/org_admin) | 사용자 생성 (Cognito + RDS + 공장 권한) | Cognito Admin API + RDS |
 | PATCH | `/admin/users/{user_id}` | JWT (super_admin/org_admin) | 역할/공장 권한 수정 | RDS |
 | DELETE | `/admin/users/{user_id}` | JWT (super_admin/org_admin) | 사용자 삭제 (Cognito + RDS) | Cognito Admin API + RDS |
 
-`/factories`·`/factories/{id}`·`/reports`·`/ws`는 사용자에게 허용된 공장만 노출한다. 비인증 호출은
-`401`, 인가 부족은 `403`을 반환한다.
+`/factories`·`/factories/{id}`·`/reports`·`/ws`는 사용자에게 허용된 공장만 노출한다. `/reports`의
+`cloud-infra` target은 System 권한 사용자에게만 노출한다. 비인증 호출은 `401`, 인가 부족은 `403`을 반환한다.
 
 ---
 
@@ -130,10 +130,10 @@ Authorization: Bearer <Cognito Access Token>
 보고서 조회 경로는 S3 기반이다. Backend는 `reports/daily/` prefix를 읽는다(보고서 본문 생성은
 Reporting 파이프라인 책임).
 
-- S3 object 경로: `reports/daily/yyyy={YYYY}/mm={MM}/dd={DD}/{factory_id}/report.md`
+- S3 object 경로: `reports/daily/yyyy={YYYY}/mm={MM}/dd={DD}/{target}/report.md`
 - `GET /reports`: `report_date`(YYYY-MM-DD) 내림차순 정렬된 객체 배열. 각 항목은 `report_date`,
-  `factory_id`, `s3_key`, `last_modified`, `size_bytes`.
-- `GET /reports/{report_date}/{factory_id}`: `text/markdown` 본문. Frontend가 자체 Markdown
+  `factory_id` 또는 `target`, `s3_key`, `last_modified`, `size_bytes`.
+- `GET /reports/{report_date}/{factory_id}`: `factory_id` path 변수에는 공장 ID 또는 `cloud-infra`가 들어갈 수 있다. Frontend가 받은 `text/markdown` 본문을 자체 Markdown
   파서로 렌더링하고 PDF(인쇄)/Word 내보내기를 제공한다.
 - S3에 객체가 없으면 `/reports`는 빈 배열, `/reports/{date}/{factory_id}`는 `404`를 반환한다.
 

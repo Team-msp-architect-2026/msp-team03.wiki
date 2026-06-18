@@ -66,8 +66,8 @@ JWT의 `sub`로 active `app_user`를 찾는다.
 | `org_admin` | legacy global 관리자. 모든 공장, 사용자 관리, System 접근 |
 | `viewer` | legacy 제한 사용자. 배정 공장과 별도 System flag 적용 |
 
-신규 생성/수정 API와 UI는 `super_admin`, `factory_admin`만 허용한다.
-`org_admin`, `viewer`는 기존 데이터 호환을 위해 model과 조회에 남아 있다.
+사용자 생성/수정 API와 UI는 `super_admin`과 legacy `org_admin`만 허용한다.
+`factory_admin`, `viewer`는 생성·부여 가능한 사용자 역할이지만 사용자 관리 endpoint 접근 권한은 아니다.
 
 공장 grant의 `admin`/`viewer`도 legacy 호환 값이다. 현재 `factory_admin`을
 저장할 때 grant는 `admin`으로 정규화되며, 공장 조회 endpoint는 두 값을 기능별로

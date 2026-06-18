@@ -15,7 +15,7 @@ Data/Dashboard VPC와 Control/Management VPC는 네트워크로 직접 연결하
   -> ALB HTTPS
   -> ECS Fargate FastAPI Backend
       -> DynamoDB FactoryStatus read
-      -> S3 reports/processed read
+      -> S3 reports/processed/image_snapshot read
       -> RDS PostgreSQL metadata
       -> Redis Pub/Sub subscribe
 ```
@@ -102,10 +102,12 @@ RBAC 상세 모델은 별도 RBAC 문서를 source of truth로 두고, 이 문�
 | 저장소 | 위치 | Backend 사용 |
 | --- | --- | --- |
 | DynamoDB `AEGIS-DynamoDB-FactoryStatus` | 기존 공식 hot store | `LATEST`, `HISTORY#STATE#`, `GRAPH#5M#`, `CLOUD#infra` read |
-| S3 `aegis-bucket-data` | shared data bucket | `reports/daily/` list/get, processed data read 권한 |
+| S3 `aegis-bucket-data` | shared data bucket | `reports/daily/` list/get, `image_snapshot/` list/presigned GET, processed data read 권한 |
 | RDS PostgreSQL 16 | private-data subnet, Single-AZ | 사용자, 공장, 권한, audit metadata |
 | ElastiCache Redis 7.1 | private-app subnet, single node | Pub/Sub subscribe, cache 용도 |
 | DynamoDB `aegis-daily-report` | permanent root | 영구 report table, 현재 Backend report 조회는 S3 기반 |
+
+Backend task는 1 vCPU / 2 GiB 기준이며 demo 운영 기준 desired/running 2개를 유지한다. Application Auto Scaling target은 min 2 / max 2로 고정되어 warm task 2개를 보장한다.
 
 RDS는 `db.t4g.micro`, gp3 20GiB, `multi_az=false`, `publicly_accessible=false`다. Redis는 `cache.t4g.micro`, `num_cache_clusters=1`, TLS in-transit, AUTH token, `automatic_failover_enabled=false`, `multi_az_enabled=false`다.
 

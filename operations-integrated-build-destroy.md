@@ -15,6 +15,8 @@
 검증은 고정된 Terraform 환경에서 다시 확인해야 하며, state 접근 실패나 예상하지 않은 drift가 있으면
 중단한다.
 
+`infra/data-pipeline` 등 A-side Terraform root의 validate는 Terraform `1.15.0+` 환경에서 수행한다. 낮은 Terraform 버전이나 provider schema handshake 문제가 있는 환경에서 실패하면 인프라 변경으로 해석하지 말고 도구 버전부터 맞춘다.
+
 ## 계층과 보호 정책
 
 | 계층 | 생성 진입점 | 삭제 진입점 | 기본 정책 |

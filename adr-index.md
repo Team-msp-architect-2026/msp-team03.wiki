@@ -86,7 +86,7 @@
 | 0030 | ECS backend right-sizing + autoscaling | accepted | — |
 | 0031 | Dashboard RBAC 사용자 관리 | accepted | [page](adr-dashboard-rbac) |
 | 0033 | 챗봇 QA: 규칙 fallback + Bedrock explain | accepted | — |
-| 0034 | 챗봇 LLM 라우팅 (Resolve tool-use) | proposed | — |
+| 0034 | 챗봇 LLM 라우팅 (Resolve tool-use) | implemented, ADR status cleanup pending | — |
 | 0035 | 아키텍처 overview 다이어그램 최종화 | accepted | — |
 
 ## 후속 정리 대상

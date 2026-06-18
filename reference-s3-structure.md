@@ -210,7 +210,7 @@ Dashboard Reports API는 `reports/daily/yyyy=YYYY/mm=MM/dd=DD/{target}/report.md
 | --- | --- |
 | `raw/` | 90일 후 Glacier Instant Retrieval 전환 |
 | `processed/` | 365일 후 Standard-IA 전환 |
-| `latest/` | noncurrent version 30일 후 만료. 현재 current-state 경로가 아님 |
+| `latest/` (legacy/non-contract) | 과거 lifecycle 흔적. 현재 read model 계약 prefix가 아님 |
 | `processed_agg/` | 별도 rule 없음 |
 | `image_snapshot/` | 별도 rule 없음 |
 | `reports/daily/` | 별도 rule 없음 |

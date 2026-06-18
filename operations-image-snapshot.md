@@ -29,6 +29,8 @@ snapshot-uploader: <account-id>.dkr.ecr.ap-south-1.amazonaws.com/aegis/snapshot-
 `edge-iot-publisher`는 persistent MQTT 연결과 QoS 1 ack 기준으로 동작한다. AWS IoT Fleet
 Indexing connectivity와 client ID 기준은 [IoT Fleet 연결성](operations-iot-fleet-connectivity)을 따른다.
 
+최근 검증 기준(2026-06-08): snapshot-uploader rollout, S3 original image 업로드, raw/processed metadata 적재, DynamoDB `latest_image_snapshot` 갱신, SnapshotPresigner/DataProcessor Lambda error check가 정상으로 확인됐다. Dashboard `/image-snapshots` API와 화면은 구현·배포됐지만 실제 저장 이미지 기준 수기 조회 검증은 별도 확인 항목으로 남아 있다.
+
 ---
 
 ## Presigner Secret

@@ -57,7 +57,7 @@ Foundation Terraform 기준 lifecycle은 prefix별 storage class 전환이다. D
 | --- | --- |
 | `raw/` | 90일 후 `GLACIER_IR` 전환 |
 | `processed/` | 365일 후 `STANDARD_IA` 전환 |
-| `latest/` | noncurrent version 30일 후 만료. 현재 Dashboard current-state 경로로 사용하지 않음 |
+| `latest/` (legacy/non-contract) | 과거 lifecycle 흔적. 현재 Dashboard current-state 경로로 사용하지 않음 |
 | 전체 bucket | incomplete multipart upload 7일 후 abort |
 | noncurrent versions | raw/processed rule에서 90일 후 만료 |
 | `processed_agg/`, `image_snapshot/`, `reports/` | 현재 별도 lifecycle rule 없음 |

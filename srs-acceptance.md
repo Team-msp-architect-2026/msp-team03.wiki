@@ -55,7 +55,7 @@ end-to-end 실환경 검증을 뜻한다. 근거는 [현재 구현 상태](proje
 | 5 | 화면 설계서 | 분석·설계 | Git Wiki | [화면 구성](dashboard-screen-design) · [사용자 플로우](dashboard-user-flow) |
 | 6 | 보안 설계서 | 분석·설계 | Git Wiki | [인증과 RBAC](security-auth-rbac) |
 | 7 | 비용 기준서 (AWS 리소스 월 추정 비용) | 분석·구축 | Git Wiki | [비용 기준서](reference-cost-estimate) |
-| 8 | Terraform 모듈 (1번 VPC / ALB / ECS / RDS / Redis / IAM / Route53 / ACM / CloudFront / WAF / Cognito) | 구축 | Git Repository | — |
+| 8 | Terraform 모듈 (1번 VPC / ALB / ECS / RDS / Redis / IAM / Route53 / ACM / CloudFront / Cognito, WAF 선택 구성) | 구축 | Git Repository | — |
 | 9 | Lambda 소스 (data processor / notifier / report-generator) | 구축 | Git Repository | [Lambda Data Processor](component-data-processor) · [Daily Report Generator](component-daily-report-generator) |
 | 10 | Dashboard Backend (FastAPI) 소스 | 구축 | Git Repository | [Dashboard Backend](component-dashboard-backend) |
 | 11 | Dashboard Web (React) 소스 | 구축 | Git Repository | [Dashboard Web](component-dashboard-web) |

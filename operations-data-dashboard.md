@@ -36,6 +36,12 @@ scripts/build/build-data-dashboard.sh
 
 runtime build는 pending deletion 상태의 RDS/Redis secret 이름을 정리한 뒤 `fmt -check`, `validate`, saved plan, apply 순서로 실행한다.
 
+## 최신 배포 기준선
+
+2026-06-09 운영 기록 기준 Dashboard Backend는 immutable image tag `sha-b029977`로 배포됐고 ECS task definition revision 45에서 desired/running 2가 유지됐다. 배포 후 `/healthz`, `/readyz`, `/chat/query` 비인증 `401`, Dashboard `/chat` route `200`을 확인했다.
+
+이 기준선에는 `/chat/query` LLM Resolve 경로, S3 report linkage, `/image-snapshots` API/화면, backend task role의 S3 `image_snapshot/` read 권한이 포함된다. 단, 실제 저장된 이미지 데이터를 Dashboard 화면에서 수기로 여는 검증은 [Image Snapshot 운영](operations-image-snapshot)의 별도 확인 항목으로 남긴다.
+
 ## CI/CD
 
 Backend workflow:

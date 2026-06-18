@@ -96,10 +96,10 @@ Control 플레인의 핵심은 Hub EKS가 Tailscale 경유로 Factory K3s API에
 | TypeScript 5.6, Vitest, ESLint | active | frontend build/test/lint toolchain | 2026-06-10 통합 기준 lint/test/build 통과 |
 | CloudFront + S3 | active | SPA 정적 배포 | permanent stack과 DNS stack 분리 |
 | Cognito Hosted UI | active | OIDC Authorization Code + PKCE | JWT 검증과 RDS RBAC 병행 |
-| ALB + ECS Fargate | active | Dashboard Backend 실행 경로 | 1 vCPU/2 GiB 기본 task |
+| ALB + ECS Fargate | active | Dashboard Backend 실행 경로 | 1 vCPU/2 GiB task, demo 기준 desired/min/max 2 |
 | FastAPI + Uvicorn | active | REST API와 WebSocket endpoint | `apps/dashboard-backend` |
 | Bedrock Converse | active | `/chat/query` 질문 해석과 Evidence 기반 답변 생성 | ADR 0033/0034 |
-| DynamoDB/S3 read-only access | active | factory, graph, cloud infra, report 조회 | backend task role |
+| DynamoDB/S3 read-only access | active | factory, graph, cloud infra, report, image snapshot 조회 | backend task role |
 | RDS PostgreSQL | active | 사용자, 공장, 권한 metadata | 단일 DB instance, 2AZ subnet group, `multi_az=false` |
 | ElastiCache Redis | active | notifier/backend Pub/Sub | TLS, AUTH token, single shard |
 | Lambda notifier | active | DynamoDB Streams를 Redis Pub/Sub로 전달 | Dashboard WebSocket push용, alert dispatcher와 별도 |

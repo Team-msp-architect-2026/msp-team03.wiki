@@ -39,7 +39,7 @@
 | FR-INF-01 | IaC 기반 인프라 구축 | Data/Dashboard VPC, ALB, ECS, RDS, Redis, IAM 등 1번 VPC 구성요소를 Terraform 코드로 정의해 인적 오류를 줄이고 형상을 버전 관리 | Terraform |
 | FR-INF-02 | 워크스트림 망 분리 | 2번 Control/Management VPC와 1번 Data/Dashboard VPC를 네트워크·권한 경계로 분리하고 VPC peering/TGW로 직접 연결하지 않음 | AWS VPC, IAM |
 | FR-INF-03 | 1번 VPC 3-Tier 구성 | Public(ALB·NAT)·Private App(ECS·Redis)·Private Data(RDS) 서브넷으로 계층화하여 사용자 진입점과 데이터 저장 계층을 분리 | AWS VPC, Subnet, SG |
-| FR-INF-04 | 글로벌/관리형 서비스 사용 | Dashboard Web은 S3 + CloudFront(OAC)로 제공하고, WAF·Route53·ACM·Cognito·EventBridge·Bedrock 등 VPC 밖 관리형 서비스를 목적별로 사용 | CloudFront, WAF, Route53, ACM, Cognito |
+| FR-INF-04 | 글로벌/관리형 서비스 사용 | Dashboard Web은 S3 + CloudFront(OAC)로 제공하고, Route53·ACM·Cognito·EventBridge·Bedrock 등 VPC 밖 관리형 서비스를 목적별로 사용. WAF는 보안 강화 후보/선택 구성으로 분리 | CloudFront, Route53, ACM, Cognito |
 | FR-INF-05 | HTTPS 전용 진입점 | 사용자 진입점(CloudFront, ALB)은 HTTPS만 허용하고 HTTP는 자동 redirect | ACM, CloudFront, ALB Listener |
 | FR-INF-06 | 도메인 분리 | Admin UI는 *.minsoo-tech.cloud 유지, Dashboard는 신규 도메인(dashboard.\<domain\>·api.\<domain\>)으로 분리하여 운영/사용자 진입점 혼동 차단 | Route53, ACM |
 
